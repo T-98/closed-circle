@@ -212,7 +212,13 @@ export const demo = {
     const s = load(); settle(s);
     const entry = (p: StoredPost, other: Profile): CheckEntry => ({
       other, checked_at: p.created_at,
-      pledge: { id: p.id, body: p.body, kind: p.kind, deadline: p.deadline, proof_at: p.proof_at, lapsed: p.lapsed, author: member(p.authorId, s) },
+      pledge: {
+        id: p.id, body: p.body, kind: p.kind, deadline: p.deadline, proof_at: p.proof_at, lapsed: p.lapsed,
+        author: member(p.authorId, s),
+        verdictUp: Object.values(p.verdicts).filter((v) => v === 1).length,
+        verdictDown: Object.values(p.verdicts).filter((v) => v === -1).length,
+        myVerdict: p.verdicts['u-me'] ?? 0,
+      },
     });
     const byMe = s.posts.filter((p) => p.checks.includes('u-me')).map((p) => entry(p, member(p.authorId, s)));
     const onMe = s.posts.filter((p) => p.authorId === 'u-me')

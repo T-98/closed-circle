@@ -68,6 +68,10 @@ export interface CheckPledge {
   proof_at: string | null;
   lapsed: boolean;
   author: Profile;
+  /* the conclusion: verdicts move points, lapses drain them */
+  verdictUp: number;
+  verdictDown: number;
+  myVerdict: 1 | -1 | 0;
 }
 export interface CheckEntry {
   /** The person on the other side of the check. */

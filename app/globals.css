@@ -999,6 +999,15 @@ kbd {
 .status-pill.s-delivered { color: var(--green); border-color: rgba(52, 211, 153, 0.4); background: rgba(52, 211, 153, 0.06); }
 .status-pill.s-lapsed { color: var(--red); border-color: rgba(248, 113, 113, 0.4); background: rgba(248, 113, 113, 0.06); }
 
+/* the conclusion line — where a check ends and points move */
+.check-row { align-items: flex-start; }
+.check-conclude { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.check-net { font-family: var(--font-mono); font-size: 11px; color: var(--fg-faint); }
+.check-net b { font-weight: 500; }
+.check-net b.pos { color: var(--green); }
+.check-net b.neg { color: var(--red); }
+.check-top { width: 100%; }
+
 .notif-row {
   display: flex; align-items: flex-start; gap: 12px;
   padding: 14px 18px; border-bottom: 1px solid var(--border);

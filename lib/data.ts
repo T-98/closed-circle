@@ -227,7 +227,7 @@ export async function setVerdict(postId: string, value: 1 | -1, prev: 1 | -1 | 0
 
 /* ---------------- the checks center ---------------- */
 
-const CHECK_PLEDGE = 'id, body, kind, deadline, proof_at, lapsed, author:profiles!author_id(*)';
+const CHECK_PLEDGE = 'id, body, kind, deadline, proof_at, lapsed, author:profiles!author_id(*), pledge_verdicts(user_id, value)';
 
 /** Every check I've placed, and every check placed on me. */
 export async function myChecks(): Promise<{ byMe: CheckEntry[]; onMe: CheckEntry[] }> {
@@ -247,10 +247,19 @@ export async function myChecks(): Promise<{ byMe: CheckEntry[]; onMe: CheckEntry
   if (mine.error) fail('loading your checks', mine.error);
   if (theirs.error) fail('loading checks on you', theirs.error);
 
-  const shape = (row: any, other: Profile): CheckEntry => ({
-    other, checked_at: row.created_at,
-    pledge: { id: row.post.id, body: row.post.body, kind: row.post.kind, deadline: row.post.deadline, proof_at: row.post.proof_at, lapsed: row.post.lapsed, author: row.post.author },
-  });
+  const shape = (row: any, other: Profile): CheckEntry => {
+    const verdicts = row.post.pledge_verdicts || [];
+    return {
+      other, checked_at: row.created_at,
+      pledge: {
+        id: row.post.id, body: row.post.body, kind: row.post.kind, deadline: row.post.deadline,
+        proof_at: row.post.proof_at, lapsed: row.post.lapsed, author: row.post.author,
+        verdictUp: verdicts.filter((v: any) => v.value === 1).length,
+        verdictDown: verdicts.filter((v: any) => v.value === -1).length,
+        myVerdict: (verdicts.find((v: any) => v.user_id === user.id)?.value ?? 0) as 1 | -1 | 0,
+      },
+    };
+  };
   return {
     byMe: (mine.data || []).map((r: any) => shape(r, r.post.author)),
     onMe: (theirs.data || []).map((r: any) => shape(r, r.checker)),
