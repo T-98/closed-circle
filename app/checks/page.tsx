@@ -4,21 +4,79 @@
    your verdict on delivered proof (±1 realness), or the lapse drains −5.
    Every row shows exactly where the points went. */
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as Tabs from '@radix-ui/react-tabs';
 import { toast } from 'sonner';
 import AppNav from '@/components/AppNav';
 import Shell from '@/components/Shell';
 import { Avatar } from '@/components/primitives';
-import { IconEye, IconRealness, IconX } from '@/components/Icon';
-import { getUser, myChecks, myProfile, setVerdict } from '@/lib/data';
+import { IconEye, IconImage, IconRealness, IconX } from '@/components/Icon';
+import { getUser, myChecks, myProfile, setVerdict, submitProof } from '@/lib/data';
 import { CheckEntry, LAPSE_PENALTY, pledgeStatus, timeAgo, timeLeft } from '@/lib/types';
 
 const net = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
+/* ---- deliver proof without leaving the checks screen ---- */
+function ProofForm({ postId, onDelivered }: { postId: string; onDelivered: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [body, setBody] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  function pick(f: File | undefined) {
+    if (!f || !f.type.startsWith('image/')) return;
+    setFile(f);
+    const r = new FileReader();
+    r.onload = () => setPreview(String(r.result));
+    r.readAsDataURL(f);
+  }
+
+  async function send() {
+    if (busy || (!body.trim() && !file)) return;
+    setBusy(true);
+    try {
+      await submitProof(postId, body.trim(), file);
+      toast('Receipts delivered. The circle will judge.');
+      onDelivered();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not deliver proof. Try again.');
+    } finally { setBusy(false); }
+  }
+
+  if (!open) {
+    return (
+      <button className="btn btn-secondary btn-sm" style={{ fontSize: 12.5 }} onClick={() => setOpen(true)}>
+        <IconImage size={14} /> Deliver proof
+      </button>
+    );
+  }
+  return (
+    <div className="proof proof-form" style={{ margin: '8px 0 0', width: '100%' }}>
+      <div className="proof-label">show the circle</div>
+      <textarea value={body} onChange={(ev) => setBody(ev.target.value)} placeholder="What got done. Receipts welcome." maxLength={2000} aria-label="Proof text" />
+      {preview && (
+        <div className="proof-image">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={preview} alt="proof attachment" />
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(ev) => pick(ev.target.files?.[0])} />
+        <button className="icon-btn" aria-label="Attach proof image" onClick={() => fileRef.current?.click()}><IconImage /></button>
+        <button className="btn-ghost" onClick={() => setOpen(false)}>cancel</button>
+        <button className="btn btn-primary" style={{ marginLeft: 'auto', fontSize: 13 }} disabled={busy || (!body.trim() && !file)} onClick={() => void send()}>
+          {busy ? 'Delivering…' : 'Deliver proof'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /* ---- one check row, with its conclusion ---- */
-function CheckRow({ e, direction }: { e: CheckEntry; direction: 'byMe' | 'onMe' }) {
+function CheckRow({ e, direction, canDeliver = false, onChanged }: { e: CheckEntry; direction: 'byMe' | 'onMe'; canDeliver?: boolean; onChanged?: () => void }) {
   const st = pledgeStatus(e.pledge);
   const [my, setMy] = useState<1 | -1 | 0>(e.pledge.myVerdict);
   const [up, setUp] = useState(e.pledge.verdictUp);
@@ -62,9 +120,18 @@ function CheckRow({ e, direction }: { e: CheckEntry; direction: 'byMe' | 'onMe' 
         <div className="check-body">{e.pledge.body}</div>
 
         {/* ---- the conclusion line ---- */}
-        {st === 'open' && (
+        {st === 'open' && direction === 'byMe' && (
           <div className="check-conclude">
             <span className="check-net">open — concluded by proof, or by the clock</span>
+          </div>
+        )}
+
+        {/* your own open pledge: deliver the receipts right here */}
+        {st === 'open' && direction === 'onMe' && (
+          <div className="check-conclude">
+            {canDeliver
+              ? <ProofForm postId={e.pledge.id} onDelivered={() => onChanged?.()} />
+              : <span className="check-net">open — deliver proof before the clock runs out</span>}
           </div>
         )}
 
@@ -108,9 +175,15 @@ function CheckRow({ e, direction }: { e: CheckEntry; direction: 'byMe' | 'onMe' 
   );
 }
 
-function Section({ entries, direction }: { entries: CheckEntry[]; direction: 'byMe' | 'onMe' }) {
+function Section({ entries, direction, onChanged }: { entries: CheckEntry[]; direction: 'byMe' | 'onMe'; onChanged: () => void }) {
   const active = entries.filter((e) => pledgeStatus(e.pledge) === 'open');
   const settled = entries.filter((e) => pledgeStatus(e.pledge) !== 'open');
+  /* several people can check the same pledge — show the proof form once per pledge */
+  const firstOfPledge = new Set<string>();
+  const deliverHere = new Set<number>();
+  active.forEach((e, i) => {
+    if (!firstOfPledge.has(e.pledge.id)) { firstOfPledge.add(e.pledge.id); deliverHere.add(i); }
+  });
   return (
     <>
       <div className="sec-label"><IconEye size={12} /> active — the clock is running</div>
@@ -121,7 +194,10 @@ function Section({ entries, direction }: { entries: CheckEntry[]; direction: 'by
             : 'Nobody is checking you right now. Post a pledge worth watching.'}
         </p>
       )}
-      {active.map((e, i) => <CheckRow key={`${e.pledge.id}-${e.other.id}-${i}`} e={e} direction={direction} />)}
+      {active.map((e, i) => (
+        <CheckRow key={`${e.pledge.id}-${e.other.id}-${i}`} e={e} direction={direction}
+          canDeliver={direction === 'onMe' && deliverHere.has(i)} onChanged={onChanged} />
+      ))}
 
       <div className="sec-label"><IconRealness size={12} /> concluded — the record</div>
       {settled.length === 0 && <p className="sec-empty">No concluded checks yet. Every open one ends here — verdicts cast, or the clock’s −{LAPSE_PENALTY}.</p>}
@@ -135,13 +211,18 @@ export default function ChecksPage() {
   const [err, setErr] = useState<string | null>(null);
   const router = useRouter();
 
+  const reload = () => {
+    myChecks().then(setChecks).catch((e) => setErr(e instanceof Error ? e.message : 'could not load'));
+  };
+
   useEffect(() => {
     void getUser().then(async (u) => {
       if (!u) { router.replace('/'); return; }
       const prof = await myProfile();
       if (!prof || !prof.seat_no) { router.replace('/onboarding'); return; }
-      myChecks().then(setChecks).catch((e) => setErr(e instanceof Error ? e.message : 'could not load'));
+      reload();
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 
   return (
@@ -172,10 +253,10 @@ export default function ChecksPage() {
                 </Tabs.Trigger>
               </Tabs.List>
               <Tabs.Content value="byMe" className="page-pad">
-                <Section entries={checks.byMe} direction="byMe" />
+                <Section entries={checks.byMe} direction="byMe" onChanged={reload} />
               </Tabs.Content>
               <Tabs.Content value="onMe" className="page-pad">
-                <Section entries={checks.onMe} direction="onMe" />
+                <Section entries={checks.onMe} direction="onMe" onChanged={reload} />
               </Tabs.Content>
             </Tabs.Root>
           )}
