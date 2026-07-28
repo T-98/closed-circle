@@ -5,21 +5,17 @@ import { toast } from 'sonner';
 import { createPost } from '@/lib/data';
 import { POST_MAX, Profile, timeLeft } from '@/lib/types';
 import { IconImage, IconRealness, IconSend, IconX } from './Icon';
-import { Avatar, Pop } from './primitives';
+import { Avatar } from './primitives';
+import DeadlinePicker from './DeadlinePicker';
 
 type Mode = 'post' | 'pledge';
-const QUICK: { label: string; hours: number }[] = [
-  { label: '24h', hours: 24 },
-  { label: '3 days', hours: 72 },
-  { label: '1 week', hours: 168 },
-];
 
 export default function Composer({ me, onPosted }: { me: Profile; onPosted: () => void }) {
   const [mode, setMode] = useState<Mode>('post');
   const [body, setBody] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  const [deadline, setDeadline] = useState<string>('');   // datetime-local value
+  const [deadline, setDeadline] = useState<string | null>(null);   // ISO string
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -31,13 +27,7 @@ export default function Composer({ me, onPosted }: { me: Profile; onPosted: () =
     r.readAsDataURL(f);
   }
 
-  function quick(hours: number) {
-    const d = new Date(Date.now() + hours * 3600_000);
-    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-    setDeadline(d.toISOString().slice(0, 16));
-  }
-
-  const deadlineIso = deadline ? new Date(deadline).toISOString() : null;
+  const deadlineIso = deadline;
   const deadlineValid = mode !== 'pledge' || (!!deadlineIso && new Date(deadlineIso).getTime() > Date.now());
   const over = body.length > POST_MAX;
   const canSubmit = (body.trim().length > 0 || !!file) && !over && deadlineValid && !busy;
@@ -48,7 +38,7 @@ export default function Composer({ me, onPosted }: { me: Profile; onPosted: () =
     try {
       await createPost(body.trim(), file, mode === 'pledge' ? deadlineIso : null);
       toast(mode === 'pledge' ? 'Pledged. The circle is watching the clock with you.' : 'Posted to the table.');
-      setBody(''); setFile(null); setPreview(null); setDeadline(''); setMode('post');
+      setBody(''); setFile(null); setPreview(null); setDeadline(null); setMode('post');
       onPosted();
     } finally { setBusy(false); }
   }
@@ -74,27 +64,7 @@ export default function Composer({ me, onPosted }: { me: Profile; onPosted: () =
       </div>
       {mode === 'pledge' && (
         <div className="pledge-deadline">
-          <Pop
-            trigger={
-              <button className={`pd-trigger${deadlineIso && deadlineValid ? ' set' : ''}`}>
-                <IconRealness size={12} />
-                {deadlineIso && deadlineValid ? `expires ${timeLeft(deadlineIso).replace(' left', '')} from now` : 'set the expiry'}
-              </button>
-            }
-          >
-            <div className="pd-pop">
-              <div className="pd-label">the clock starts when you post</div>
-              <div className="pd-chips">
-                {QUICK.map((q) => (
-                  <button key={q.label} className={`pd-chip${deadline && Math.abs(new Date(deadline).getTime() - Date.now() - q.hours * 3600_000) < 90_000 ? ' on' : ''}`} onClick={() => quick(q.hours)}>
-                    {q.label}
-                  </button>
-                ))}
-              </div>
-              <input type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} aria-label="Pledge deadline" />
-              {!deadlineValid && deadline && <span className="pd-bad">must be in the future</span>}
-            </div>
-          </Pop>
+          <DeadlinePicker value={deadline} onChange={setDeadline} />
         </div>
       )}
       {preview && (

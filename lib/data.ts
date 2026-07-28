@@ -94,6 +94,14 @@ export async function uploadImage(file: File, kind: 'post' | 'avatar' | 'cover')
   return supabase().storage.from('images').getPublicUrl(path).data.publicUrl;
 }
 
+export async function topRealness(): Promise<Profile[]> {
+  if (DEMO_MODE) return demo.topRealness();
+  const { data } = await supabase()
+    .from('profiles').select('*').not('seat_no', 'is', null)
+    .order('realness', { ascending: false }).limit(5);
+  return (data || []) as Profile[];
+}
+
 /* ---------------- posts ---------------- */
 
 const POST_SELECT = '*, author:profiles(*), comments(count), post_reactions(kind, user_id), pledge_checks(user_id), pledge_verdicts(user_id, value)';

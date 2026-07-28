@@ -1,7 +1,61 @@
 /* ============================================================
    Closed Circle — design system
-   Ported from divyanshkhare.com: same tokens, same language.
+   Tailwind v4 + shadcn tokens, mapped to the house palette.
+   Bespoke component CSS below stays authoritative for the feed.
    ============================================================ */
+@import "tailwindcss";
+
+:root {
+  --background: #000000;
+  --foreground: #ededed;
+  --card: #0a0a0a;
+  --card-foreground: #ededed;
+  --popover: #101010;
+  --popover-foreground: #ededed;
+  --primary: #ffffff;
+  --primary-foreground: #000000;
+  --secondary: #111111;
+  --secondary-foreground: #ededed;
+  --muted: #111111;
+  --muted-foreground: #a1a1a1;
+  --accent: rgba(255, 255, 255, 0.07);
+  --accent-foreground: #ffffff;
+  --destructive: #f87171;
+  --destructive-foreground: #000000;
+  --input: rgba(255, 255, 255, 0.14);
+  --ring: transparent;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: rgba(255, 255, 255, 0.09);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+@layer base {
+  * { border-color: var(--color-border); }
+}
 
 :root {
   --bg: #000000;
@@ -45,11 +99,8 @@ a { color: inherit; text-decoration: none; }
 button { font-family: inherit; }
 img { display: block; }
 
-a:focus-visible, button:focus-visible, textarea:focus-visible, input:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
+:focus { outline: none; }
+:focus-visible { outline: none; }
 
 .container { max-width: var(--max-w); margin: 0 auto; padding: 0 24px; }
 
@@ -741,6 +792,131 @@ kbd {
 
 /* composer tab: radix state attr */
 .composer-tab[data-state='active'] { color: var(--fg-strong); border-bottom-color: var(--green); }
+
+/* ---------- App shell: three columns ---------- */
+.shell {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 620px) 300px;
+  gap: 28px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 26px 24px 96px;
+  align-items: start;
+}
+.shell .app-main, .shell .feed-surface { max-width: none; }
+.rail-sticky { position: sticky; top: 90px; display: grid; gap: 18px; }
+.rail-nav { display: grid; gap: 2px; }
+.rail-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  font-size: 14.5px;
+  color: var(--fg-muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  transition: color 0.12s ease, background 0.12s ease;
+}
+.rail-link:hover { color: var(--fg-strong); background: rgba(255, 255, 255, 0.05); }
+.rail-link.on { color: var(--fg-strong); font-weight: 600; }
+.rail-link svg { color: var(--fg-faint); }
+.rail-link.on svg { color: var(--green); }
+.rail-plus {
+  width: 17px; height: 17px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border-strong); border-radius: 6px; font-size: 13px; color: var(--fg-faint);
+}
+.rail-me {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-card);
+}
+.rail-me-info { min-width: 0; flex: 1; }
+.rail-me-info b { display: block; font-size: 13.5px; font-weight: 600; color: var(--fg-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail-me-info i { font-style: normal; font-family: var(--font-mono); font-size: 10.5px; color: var(--green); display: inline-flex; align-items: center; gap: 4px; }
+.rail-me-info i.neg { color: var(--red); }
+
+.rail-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-card);
+  padding: 16px 18px;
+}
+.rail-card-head {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+  margin-bottom: 12px;
+}
+.rail-seatrow { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 12px; color: var(--fg-muted); margin-bottom: 8px; }
+.rail-seatrow b { color: var(--fg); font-weight: 500; }
+.rail-fine { font-family: var(--font-mono); font-size: 10.5px; color: var(--fg-faint); margin-top: 10px; line-height: 1.6; }
+.rail-board { list-style: none; display: grid; gap: 2px; }
+.rail-board-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  margin: 0 -8px;
+  border-radius: 10px;
+  transition: background 0.12s ease;
+}
+.rail-board-row:hover { background: rgba(255, 255, 255, 0.04); }
+.rail-rank { font-family: var(--font-mono); font-size: 10.5px; color: var(--fg-faint); width: 12px; }
+.rail-board-name { flex: 1; font-size: 13px; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail-board-score { font-family: var(--font-mono); font-size: 11px; color: var(--green); display: inline-flex; align-items: center; gap: 4px; }
+.rail-board-score.neg { color: var(--red); }
+.rail-rules p { font-family: var(--font-mono); font-size: 11px; color: var(--fg-muted); line-height: 1.9; }
+
+@media (max-width: 1180px) { .shell { grid-template-columns: 230px minmax(0, 1fr); } .rail-r { display: none; } }
+@media (max-width: 860px) { .shell { grid-template-columns: 1fr; padding-top: 16px; } .rail-l { display: none; } }
+
+/* ---------- Divider feed (the premium surface) ---------- */
+.feed-surface {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #060606;
+  overflow: hidden;
+}
+.feed-surface .composer {
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  margin-bottom: 0;
+  background: transparent;
+}
+.feed-surface .post {
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  margin-bottom: 0;
+  background: transparent;
+  animation: post-in 0.28s ease both;
+  transition: background 0.15s ease;
+}
+.feed-surface .post:last-child { border-bottom: none; }
+.feed-surface .post:hover { background: rgba(255, 255, 255, 0.015); border-color: var(--border); transform: none; box-shadow: none; }
+.feed-surface .skel-post { border-bottom: 1px solid var(--border); }
+.feed-surface .empty { border: none; }
+@keyframes post-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* ---------- The realness ring — earned, never bought ---------- */
+.avx-ring {
+  display: inline-flex;
+  border-radius: 50%;
+  padding: 2px;
+  background: conic-gradient(from 210deg, #34d399, #52a8ff, #2dd4bf, #34d399);
+  flex-shrink: 0;
+}
+.avx-ring .avx { border-color: #000; border-width: 2px; }
 
 /* footer */
 .footer { padding: 40px 0; }

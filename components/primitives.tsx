@@ -28,9 +28,10 @@ export function Tip({ label, children }: { label: string; children: ReactNode })
 }
 
 /* ---------- Avatar (with initials fallback) ---------- */
-export function Avatar({ src, name, size = 40, className = '' }: { src?: string | null; name: string; size?: number; className?: string }) {
+export function Avatar({ src, name, size = 40, ring = false, className = '' }:
+  { src?: string | null; name: string; size?: number; ring?: boolean; className?: string }) {
   const initials = name.split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '•';
-  return (
+  const core = (
     <RAvatar.Root className={`avx ${className}`} style={{ width: size, height: size }}>
       {src ? <RAvatar.Image className="avx-img" src={src} alt="" /> : null}
       <RAvatar.Fallback className="avx-fb" delayMs={src ? 300 : 0} style={{ fontSize: Math.max(10, size * 0.34) }}>
@@ -38,6 +39,9 @@ export function Avatar({ src, name, size = 40, className = '' }: { src?: string 
       </RAvatar.Fallback>
     </RAvatar.Root>
   );
+  /* the realness ring — earned at 20+, never bought */
+  if (!ring) return core;
+  return <span className="avx-ring" title="Realness 20+">{core}</span>;
 }
 
 /* ---------- Dropdown menu ---------- */

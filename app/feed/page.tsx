@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AppNav from '@/components/AppNav';
+import Shell from '@/components/Shell';
 import Composer from '@/components/Composer';
 import PostCard from '@/components/PostCard';
 import { getFeed, getUser, myProfile } from '@/lib/data';
@@ -27,7 +28,8 @@ export default function FeedPage() {
   return (
     <>
       <AppNav />
-      <main className="app-main">
+      <Shell>
+        <div className="feed-surface">
         {me && <Composer me={me} onPosted={refresh} />}
         {posts === null && (
           <>
@@ -48,7 +50,8 @@ export default function FeedPage() {
             <p>Be the one who says the true thing first.</p>
           </div>
         )}
-      </main>
+        </div>
+      </Shell>
     </>
   );
 }

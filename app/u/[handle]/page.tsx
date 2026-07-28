@@ -1,6 +1,7 @@
 'use client';
 import { use, useEffect, useRef, useState } from 'react';
 import AppNav from '@/components/AppNav';
+import Shell from '@/components/Shell';
 import PostCard from '@/components/PostCard';
 import { IconEdit, IconImage } from '@/components/Icon';
 import { myProfile, postsByAuthor, profileByHandle, updateProfile, uploadImage } from '@/lib/data';
@@ -66,6 +67,7 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
             <div className="profile-posts-label">Posts · {posts.length}</div>
           </div>
           <main className="app-main" style={{ paddingTop: 0 }}>
+            <div className="feed-surface">
             {posts.map((p) => <PostCard key={p.id} post={p} canInteract={!!me} meId={me?.id ?? null} onChanged={() => void postsByAuthor(handle).then(setPosts)} />)}
             {posts.length === 0 && (
               <div className="empty">
@@ -75,6 +77,7 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
                 <p>{isMe ? 'Your seat, your story. Start with today.' : 'They&rsquo;re listening for now.'}</p>
               </div>
             )}
+            </div>
           </main>
         </>
       )}

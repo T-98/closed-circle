@@ -51,7 +51,7 @@ export default function PostCard({ post, canInteract, meId = null, onChanged }: 
     <article className="post">
       <div className="post-head">
         <Link href={`/u/${post.author.handle}`} aria-label={post.author.name}>
-          <Avatar src={post.author.avatar_url} name={post.author.name} size={40} />
+          <Avatar src={post.author.avatar_url} name={post.author.name} size={40} ring={(post.author.realness ?? 0) >= 20} />
         </Link>
         <div className="post-who">
           <div className="post-topline">

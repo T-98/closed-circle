@@ -137,6 +137,12 @@ export const demo = {
     return { ok: true, seat: DEMO_ME.seat_no };
   },
   seatStats(): SeatStats { return { claimed: load().claimed, total: 500 }; },
+  topRealness(): Profile[] {
+    const s = load();
+    const all = [...DEMO_MEMBERS.map((m) => member(m.id, s))];
+    if (s.me && s.seated) all.push(member('u-me', s));
+    return all.sort((a, b) => b.realness - a.realness).slice(0, 5);
+  },
   myProfile(): Profile | null { const s = load(); return s.seated && s.me ? member('u-me', s) : null; },
   updateProfile(fields: Partial<Profile>): Profile {
     const s = load();
