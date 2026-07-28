@@ -80,7 +80,11 @@
   --feed-w: 640px;
 }
 
-* { margin: 0; padding: 0; box-sizing: border-box; }
+/* Layered so Tailwind utilities (in @layer utilities) can override it.
+   An un-layered universal reset silently beats every p-*/m-* class. */
+@layer base {
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+}
 html { scroll-behavior: smooth; scrollbar-color: #2a2a2a #000; }
 ::-webkit-scrollbar { width: 12px; }
 ::-webkit-scrollbar-track { background: #000; }

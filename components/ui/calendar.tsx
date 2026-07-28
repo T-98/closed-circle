@@ -9,22 +9,22 @@ function Calendar({ className, classNames, showOutsideDays = true, ...props }: R
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
-      className={cn('p-1 font-sans', className)}
+      className={cn('font-sans', className)}
       classNames={{
         months: 'flex flex-col relative',
         month: 'space-y-3',
-        month_caption: 'flex justify-center items-center h-8',
+        month_caption: 'flex justify-center items-center h-9',
         caption_label: 'text-[13px] font-medium text-foreground',
         nav: 'absolute inset-x-0 top-0 flex justify-between z-10',
-        button_previous: cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-7 rounded-lg text-muted-foreground'),
-        button_next: cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-7 rounded-lg text-muted-foreground'),
+        button_previous: cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-8 rounded-lg text-muted-foreground'),
+        button_next: cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-8 rounded-lg text-muted-foreground'),
         month_grid: 'w-full border-collapse',
         weekdays: 'flex',
-        weekday: 'w-8 font-mono text-[10px] uppercase tracking-wider text-muted-foreground/70 font-normal',
-        week: 'flex mt-1',
+        weekday: 'w-9 pb-1.5 text-center font-mono text-[10px] uppercase tracking-wider text-muted-foreground/70 font-normal',
+        week: 'flex mt-1.5',
         day: 'p-0',
         day_button: cn(
-          'size-8 rounded-lg font-mono text-xs text-muted-foreground transition-colors',
+          'size-9 rounded-lg font-mono text-[12px] leading-none text-muted-foreground transition-colors',
           'hover:bg-white/8 hover:text-foreground',
           'disabled:opacity-25 disabled:pointer-events-none'
         ),

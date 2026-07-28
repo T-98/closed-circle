@@ -66,7 +66,7 @@ export default function DeadlinePicker({ value, onChange }: { value: string | nu
         <button
           type="button"
           className={[
-            'inline-flex items-center gap-2 rounded-full border border-dashed px-4 py-1.5 font-mono text-xs transition-colors',
+            'inline-flex items-center gap-2 rounded-full border border-dashed px-4 py-2 font-mono text-xs leading-none transition-colors',
             valid
               ? 'border-amber-300/70 border-solid bg-amber-300/10 text-amber-300'
               : value
@@ -78,18 +78,24 @@ export default function DeadlinePicker({ value, onChange }: { value: string | nu
           {label}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto">
-        <div className="grid gap-3">
-          <div className="font-mono text-[10.5px] uppercase tracking-[0.09em] text-muted-foreground">
+
+      <PopoverContent align="start" className="w-auto p-0">
+        {/* ---- header: quick picks ---- */}
+        <div className="border-b border-white/8 px-5 pb-4 pt-4">
+          <div className="mb-3 font-mono text-[10.5px] uppercase leading-none tracking-[0.09em] text-muted-foreground">
             the clock starts when you post
           </div>
-
-          <ToggleGroup type="single" value={quick} onValueChange={(v) => v && setFromQuick(v)} aria-label="Quick durations">
+          <ToggleGroup type="single" className="w-full" value={quick} onValueChange={(v) => v && setFromQuick(v)} aria-label="Quick durations">
             {QUICK.map((q) => (
-              <ToggleGroupItem key={q.label} value={q.label}>{q.label}</ToggleGroupItem>
+              <ToggleGroupItem key={q.label} value={q.label} className="flex-1 justify-center">
+                {q.label}
+              </ToggleGroupItem>
             ))}
           </ToggleGroup>
+        </div>
 
+        {/* ---- calendar ---- */}
+        <div className="px-4 py-4">
           <Calendar
             mode="single"
             selected={date}
@@ -97,21 +103,24 @@ export default function DeadlinePicker({ value, onChange }: { value: string | nu
             disabled={{ before: new Date() }}
             weekStartsOn={1}
           />
+        </div>
 
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.09em] text-muted-foreground">at</span>
-            <Select value={slot} onValueChange={setTime}>
-              <SelectTrigger className="w-[110px]" aria-label="Expiry time">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SLOTS.map((s) => (
-                  <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {valid && <Badge variant="open" className="ml-auto">{timeLeft(value!)}</Badge>}
-          </div>
+        {/* ---- footer: time + countdown ---- */}
+        <div className="flex items-center gap-3 rounded-b-xl border-t border-white/8 bg-white/[0.03] px-5 py-4">
+          <span className="font-mono text-[10.5px] uppercase leading-none tracking-[0.09em] text-muted-foreground">
+            expires at
+          </span>
+          <Select value={slot} onValueChange={setTime}>
+            <SelectTrigger className="w-[120px]" aria-label="Expiry time">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SLOTS.map((s) => (
+                <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {valid && <Badge variant="open" className="ml-auto">{timeLeft(value!)}</Badge>}
         </div>
       </PopoverContent>
     </Popover>
