@@ -15,7 +15,12 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = { themeColor: '#000000' };
+export const viewport: Viewport = {
+  themeColor: '#000000',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',   // draw under the notch; safe-area insets handle the rest
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

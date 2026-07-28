@@ -79,7 +79,7 @@ export default function DeadlinePicker({ value, onChange }: { value: string | nu
         </button>
       </PopoverTrigger>
 
-      <PopoverContent align="start" className="w-auto p-0">
+      <PopoverContent align="start" collisionPadding={12} className="w-auto p-0">
         {/* ---- header: quick picks ---- */}
         <div className="border-b border-white/8 px-5 pb-4 pt-4">
           <div className="mb-3 font-mono text-[10.5px] uppercase leading-none tracking-[0.09em] text-muted-foreground">

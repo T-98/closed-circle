@@ -48,7 +48,7 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
                 <div className="profile-name">{prof.name}</div>
                 <div className="profile-headline">{prof.headline}</div>
               </div>
-              <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+              <div className="profile-badges">
                 <span className={`profile-seat realness${(prof.realness ?? 0) < 0 ? ' neg' : ''}`} title="Realness: verified follow-through, awarded by the circle">
                   <IconRealness /> <b>{prof.realness ?? 0}</b> realness{realnessLabel(prof.realness ?? 0) ? <em> · {realnessLabel(prof.realness ?? 0)}</em> : null}
                 </span>
