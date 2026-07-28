@@ -6,3 +6,4 @@ node_modules/
 .supabase-db-password
 .supabase/
 _to_delete/
+.serena/

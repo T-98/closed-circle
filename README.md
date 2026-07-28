@@ -111,4 +111,4 @@ Mechanics, enforced in Postgres, not vibes:
 - **Invites are single-use** and unreadable from the client. The RPC is the only door.
 - **The room is private by RLS**: no seat, no reads. Not "hidden in the UI" — denied
   by the database.
-- Posts cap at 2,000 chars, comments at 600, one level of replies. Lean is a feature.
+- Posts cap at 2,000 chars, comments at 600, one level of replies.
