@@ -60,7 +60,7 @@ export default function FeedPage() {
           <div className="empty">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/assets/empty-feed.svg" alt="" />
-            <h3>The table is quiet.</h3>
+            <h3>The feed is quiet.</h3>
             <p>Be the one who says the true thing first.</p>
           </div>
         )}

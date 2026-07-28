@@ -58,6 +58,24 @@ export function IconX({ size = 14 }: { size?: number }) {
   );
 }
 
+export function IconBell({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+      <path d="M10 3 a4.6 4.6 0 0 1 4.6 4.6 v3.2 l1.6 2.7 H3.8 l1.6 -2.7 v-3.2 A4.6 4.6 0 0 1 10 3 Z" />
+      <path d="M8.3 16.2 a1.8 1.8 0 0 0 3.4 0" strokeOpacity="0.6" />
+    </svg>
+  );
+}
+
+export function IconEye({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+      <path d="M2.5 10 C4.5 6.2 7 4.5 10 4.5 s5.5 1.7 7.5 5.5 c-2 3.8 -4.5 5.5 -7.5 5.5 s-5.5 -1.7 -7.5 -5.5 Z" />
+      <circle cx="10" cy="10" r="2.3" strokeOpacity="0.7" />
+    </svg>
+  );
+}
+
 /* ---------- realness seal ----------
    The realness point: a notched seal around one honest heartbeat.
    Earned when the circle verifies you did what you said. */

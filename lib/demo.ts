@@ -1,6 +1,6 @@
 'use client';
 /* Demo mode: the full experience with seeded data, no backend. */
-import { Comment, LAPSE_PENALTY, Post, Profile, ReactionKind, SeatStats, pledgeStatus } from './types';
+import { CheckEntry, Comment, LAPSE_PENALTY, Notification, Post, Profile, ReactionKind, SeatStats, pledgeStatus } from './types';
 
 const LS_KEY = 'closed-circle-demo-v2';
 
@@ -15,10 +15,15 @@ interface StoredPost {
 interface StoredComment {
   id: string; post_id: string; parent_id: string | null; authorId: string; body: string; created_at: string;
 }
+interface StoredNotif {
+  id: string; actorId: string; kind: Notification['kind']; meta: string;
+  post_id: string | null; excerpt: string; seen: boolean; created_at: string;
+}
 interface DemoState {
   me: Profile | null; seated: boolean; claimed: number;
   posts: StoredPost[]; comments: StoredComment[];
   realness: Record<string, number>;
+  notifs?: StoredNotif[];
 }
 
 const av = (n: number) => `/assets/avatar-a${n}.svg`;
@@ -75,8 +80,16 @@ function seedComments(): StoredComment[] {
   ];
 }
 
+function seedNotifs(): StoredNotif[] {
+  return [
+    { id: 'n1', actorId: 'u-sam', kind: 'reaction', meta: 'respect', post_id: null, excerpt: 'How did today actually go?', seen: false, created_at: ago(2) },
+    { id: 'n2', actorId: 'u-mara', kind: 'check', meta: '', post_id: null, excerpt: 'Your open pledge — the circle is watching the clock', seen: false, created_at: ago(6) },
+    { id: 'n3', actorId: 'u-ana', kind: 'proof', meta: '', post_id: 'p2', excerpt: 'PLEDGE: FDA pre-sub letter out the door by Friday.', seen: false, created_at: ago(58) },
+  ];
+}
+
 function fresh(): DemoState {
-  return { me: null, seated: false, claimed: 41, posts: seedPosts(), comments: seedComments(), realness: { ...BASE_REALNESS } };
+  return { me: null, seated: false, claimed: 41, posts: seedPosts(), comments: seedComments(), realness: { ...BASE_REALNESS }, notifs: seedNotifs() };
 }
 function load(): DemoState {
   if (typeof window === 'undefined') return fresh();
@@ -193,6 +206,34 @@ export const demo = {
     if (!p) return;
     const mine = p.reactions['u-me'] || [];
     p.reactions['u-me'] = mine.includes(kind) ? mine.filter((k) => k !== kind) : [...mine, kind];
+    save(s);
+  },
+  myChecks(): { byMe: CheckEntry[]; onMe: CheckEntry[] } {
+    const s = load(); settle(s);
+    const entry = (p: StoredPost, other: Profile): CheckEntry => ({
+      other, checked_at: p.created_at,
+      pledge: { id: p.id, body: p.body, kind: p.kind, deadline: p.deadline, proof_at: p.proof_at, lapsed: p.lapsed, author: member(p.authorId, s) },
+    });
+    const byMe = s.posts.filter((p) => p.checks.includes('u-me')).map((p) => entry(p, member(p.authorId, s)));
+    const onMe = s.posts.filter((p) => p.authorId === 'u-me')
+      .flatMap((p) => p.checks.map((uid) => entry(p, member(uid, s))));
+    return { byMe, onMe };
+  },
+  notifications(): Notification[] {
+    const s = load();
+    if (!s.notifs) { s.notifs = seedNotifs(); save(s); }
+    return s.notifs
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((n) => ({ id: n.id, kind: n.kind, meta: n.meta, post_id: n.post_id, excerpt: n.excerpt, seen: n.seen, created_at: n.created_at, actor: member(n.actorId, s) }));
+  },
+  unseenCount(): number {
+    const s = load();
+    if (!s.notifs) { s.notifs = seedNotifs(); save(s); }
+    return s.notifs.filter((n) => !n.seen).length;
+  },
+  markAllSeen(): void {
+    const s = load();
+    (s.notifs || []).forEach((n) => { n.seen = true; });
     save(s);
   },
   realnessCheck(postId: string): void {

@@ -37,7 +37,7 @@ export default function Composer({ me, onPosted }: { me: Profile; onPosted: () =
     setBusy(true);
     try {
       await createPost(body.trim(), file, mode === 'pledge' ? deadlineIso : null);
-      toast(mode === 'pledge' ? 'Pledged. The circle is watching the clock with you.' : 'Posted to the table.');
+      toast(mode === 'pledge' ? 'Pledged. The circle is watching the clock with you.' : 'Posted to the feed.');
       setBody(''); setFile(null); setPreview(null); setDeadline(null); setMode('post');
       onPosted();
     } catch (e) {

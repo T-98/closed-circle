@@ -51,7 +51,9 @@ export default function AppNav() {
                     onSelect: () => router.push(`/u/${me.handle}`),
                   },
                   { label: 'My profile', onSelect: () => router.push(`/u/${me.handle}`), separatorAbove: true },
-                  { label: 'The table', onSelect: () => router.push('/feed') },
+                  { label: 'Feed', onSelect: () => router.push('/feed') },
+                  { label: 'Realness checks', onSelect: () => router.push('/checks') },
+                  { label: 'Notifications', onSelect: () => router.push('/notifications') },
                   { label: 'Sign out', onSelect: () => { void signOut(); }, danger: true, separatorAbove: true },
                 ]}
               />

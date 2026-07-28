@@ -955,6 +955,80 @@ kbd {
   .principles { grid-template-columns: 1fr; }
 }
 
+
+/* ============================================================
+   Checks center + notifications
+   ============================================================ */
+.page-head { padding: 22px 18px 16px; border-bottom: 1px solid var(--border); }
+.page-head h1 { display: flex; align-items: center; gap: 9px; font-size: 17px; font-weight: 700; letter-spacing: -0.015em; color: var(--fg-strong); }
+.page-head p { font-size: 13px; color: var(--fg-faint); margin-top: 4px; }
+.page-pad { padding: 6px 0 20px; }
+.page-pad .skel-line { margin: 14px 18px; }
+
+.tab-n {
+  font-family: var(--font-mono); font-size: 10px; color: var(--fg-faint);
+  border: 1px solid var(--border); border-radius: 999px; padding: 1px 7px; margin-left: 7px;
+}
+
+.sec-label {
+  display: flex; align-items: center; gap: 7px;
+  font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.09em; text-transform: uppercase;
+  color: var(--fg-faint); padding: 18px 18px 8px;
+}
+.sec-empty { font-size: 13px; color: var(--fg-faint); padding: 2px 18px 10px; line-height: 1.6; }
+
+.check-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 18px; transition: background 0.12s ease;
+}
+.check-row:hover { background: rgba(255, 255, 255, 0.02); }
+.check-main { flex: 1; min-width: 0; }
+.check-top { display: flex; align-items: baseline; gap: 9px; }
+.check-top b { font-size: 13.5px; font-weight: 600; color: var(--fg-strong); }
+.check-when { font-family: var(--font-mono); font-size: 10.5px; color: var(--fg-faint); }
+.check-body {
+  font-size: 12.5px; color: var(--fg-muted); margin-top: 2px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.status-pill {
+  flex-shrink: 0; font-family: var(--font-mono); font-size: 10px;
+  letter-spacing: 0.05em; text-transform: uppercase;
+  padding: 4px 10px; border-radius: 999px; border: 1px solid; white-space: nowrap;
+}
+.status-pill.s-open { color: var(--amber); border-color: rgba(232, 180, 90, 0.4); background: rgba(232, 180, 90, 0.06); }
+.status-pill.s-delivered { color: var(--green); border-color: rgba(52, 211, 153, 0.4); background: rgba(52, 211, 153, 0.06); }
+.status-pill.s-lapsed { color: var(--red); border-color: rgba(248, 113, 113, 0.4); background: rgba(248, 113, 113, 0.06); }
+
+.notif-row {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 14px 18px; border-bottom: 1px solid var(--border);
+  transition: background 0.12s ease;
+}
+.notif-row:last-child { border-bottom: none; }
+.notif-row:hover { background: rgba(255, 255, 255, 0.02); }
+.notif-row.unseen { background: rgba(82, 168, 255, 0.045); }
+.notif-row.unseen:hover { background: rgba(82, 168, 255, 0.07); }
+.notif-main { flex: 1; min-width: 0; }
+.notif-text { font-size: 13.5px; color: var(--fg); line-height: 1.5; }
+.notif-excerpt {
+  font-family: var(--font-mono); font-size: 11.5px; color: var(--fg-faint);
+  margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.notif-time { flex-shrink: 0; font-family: var(--font-mono); font-size: 10.5px; color: var(--fg-faint); padding-top: 2px; }
+
+.rail-dot {
+  margin-left: auto; font-family: var(--font-mono); font-size: 10px; font-weight: 500;
+  color: #000; background: var(--blue); border-radius: 999px;
+  min-width: 18px; height: 18px; padding: 0 5px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+
+@media (max-width: 700px) {
+  .page-head { padding: 18px 14px 14px; }
+  .check-row, .notif-row { padding-left: 14px; padding-right: 14px; }
+  .sec-label, .sec-empty { padding-left: 14px; padding-right: 14px; }
+}
+
 /* ============================================================
    Mobile — every phone, Safari and Chrome.
    Full-bleed feed, safe-area aware chrome, 16px inputs so iOS

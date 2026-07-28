@@ -34,7 +34,13 @@ export default function Palette({ myHandle }: { myHandle?: string | null }) {
           <Command.Empty className="pal-empty">Nothing matches. The circle is small on purpose.</Command.Empty>
           <Command.Group heading="Go" className="pal-group">
             <Command.Item className="pal-item" onSelect={() => go(() => router.push('/feed'))}>
-              <span className="pal-kind">go</span>Feed — the table
+              <span className="pal-kind">go</span>Feed
+            </Command.Item>
+            <Command.Item className="pal-item" onSelect={() => go(() => router.push('/checks'))}>
+              <span className="pal-kind">go</span>Realness checks
+            </Command.Item>
+            <Command.Item className="pal-item" onSelect={() => go(() => router.push('/notifications'))}>
+              <span className="pal-kind">go</span>Notifications
             </Command.Item>
             {myHandle && (
               <Command.Item className="pal-item" onSelect={() => go(() => router.push(`/u/${myHandle}`))}>

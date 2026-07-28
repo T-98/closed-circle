@@ -4,7 +4,7 @@
 import { DEMO_MODE, supabase } from './supabase/client';
 import { demo } from './demo';
 import { rankFeed } from './rank';
-import { Comment, Post, Profile, ReactionKind, SeatStats } from './types';
+import { CheckEntry, Comment, Notification, Post, Profile, ReactionKind, SeatStats } from './types';
 
 export { DEMO_MODE };
 
@@ -223,6 +223,84 @@ export async function setVerdict(postId: string, value: 1 | -1, prev: 1 | -1 | 0
     const { error } = await supabase().from('pledge_verdicts').insert({ post_id: postId, user_id: user.id, value });
     if (error) fail('recording your verdict', error);
   }
+}
+
+/* ---------------- the checks center ---------------- */
+
+const CHECK_PLEDGE = 'id, body, kind, deadline, proof_at, lapsed, author:profiles!author_id(*)';
+
+/** Every check I've placed, and every check placed on me. */
+export async function myChecks(): Promise<{ byMe: CheckEntry[]; onMe: CheckEntry[] }> {
+  if (DEMO_MODE) return demo.myChecks();
+  const user = await getUser();
+  if (!user) return { byMe: [], onMe: [] };
+  await supabase().rpc('settle_pledges').then(() => undefined, () => undefined);
+
+  const [mine, theirs] = await Promise.all([
+    supabase().from('pledge_checks')
+      .select(`created_at, post:posts!post_id!inner(${CHECK_PLEDGE})`)
+      .eq('user_id', user.id).order('created_at', { ascending: false }),
+    supabase().from('pledge_checks')
+      .select(`created_at, checker:profiles!user_id(*), post:posts!post_id!inner(${CHECK_PLEDGE})`)
+      .eq('post.author_id', user.id).order('created_at', { ascending: false }),
+  ]);
+  if (mine.error) fail('loading your checks', mine.error);
+  if (theirs.error) fail('loading checks on you', theirs.error);
+
+  const shape = (row: any, other: Profile): CheckEntry => ({
+    other, checked_at: row.created_at,
+    pledge: { id: row.post.id, body: row.post.body, kind: row.post.kind, deadline: row.post.deadline, proof_at: row.post.proof_at, lapsed: row.post.lapsed, author: row.post.author },
+  });
+  return {
+    byMe: (mine.data || []).map((r: any) => shape(r, r.post.author)),
+    onMe: (theirs.data || []).map((r: any) => shape(r, r.checker)),
+  };
+}
+
+/* ---------------- notifications ---------------- */
+
+function shapeNotif(row: any): Notification {
+  return {
+    id: row.id, kind: row.kind, meta: row.meta, post_id: row.post_id,
+    excerpt: (row.post?.body || '').slice(0, 90), seen: row.seen,
+    created_at: row.created_at, actor: row.actor as Profile,
+  };
+}
+
+export async function getNotifications(): Promise<Notification[]> {
+  if (DEMO_MODE) return demo.notifications();
+  const { data, error } = await supabase()
+    .from('notifications')
+    .select('*, actor:profiles!actor_id(*), post:posts(body)')
+    .order('created_at', { ascending: false }).limit(50);
+  if (error) fail('loading notifications', error);
+  return (data || []).map(shapeNotif);
+}
+
+export async function unseenCount(): Promise<number> {
+  if (DEMO_MODE) return demo.unseenCount();
+  const { count } = await supabase()
+    .from('notifications').select('id', { count: 'exact', head: true }).eq('seen', false);
+  return count ?? 0;
+}
+
+export async function markAllSeen(): Promise<void> {
+  if (DEMO_MODE) { demo.markAllSeen(); return; }
+  await supabase().from('notifications').update({ seen: true }).eq('seen', false);
+}
+
+/** Live wire: fires on every new notification for me. Returns unsubscribe.
+    Websockets (Supabase Realtime), not webhooks — the browser holds a socket
+    and the database pushes inserts down it the moment they commit. */
+export function onNewNotification(meId: string, cb: () => void): () => void {
+  if (DEMO_MODE) return () => undefined;
+  const ch = supabase()
+    .channel(`notif-${meId}`)
+    .on('postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${meId}` },
+      () => cb())
+    .subscribe();
+  return () => { void supabase().removeChannel(ch); };
 }
 
 /* ---------------- comments & reactions ---------------- */

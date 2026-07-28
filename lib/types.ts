@@ -59,6 +59,53 @@ export interface Post {
   whyRanked?: 'verdict' | 'closing' | null;
 }
 
+/* ---------- realness checks center ---------- */
+export interface CheckPledge {
+  id: string;
+  body: string;
+  kind: PostKind;
+  deadline: string | null;
+  proof_at: string | null;
+  lapsed: boolean;
+  author: Profile;
+}
+export interface CheckEntry {
+  /** The person on the other side of the check. */
+  other: Profile;
+  pledge: CheckPledge;
+  checked_at: string;
+}
+
+/* ---------- notifications ---------- */
+export type NotifKind = 'reaction' | 'comment' | 'check' | 'verdict' | 'proof' | 'lapse';
+export interface Notification {
+  id: string;
+  kind: NotifKind;
+  meta: string;              // reaction kind, verdict value, etc.
+  post_id: string | null;
+  excerpt: string;           // first line of the post involved
+  seen: boolean;
+  created_at: string;
+  actor: Profile;
+}
+
+/** One sentence per notification kind — the circle speaks plainly. */
+export function notifText(n: Notification): string {
+  switch (n.kind) {
+    case 'reaction': {
+      const label = REACTION_LABELS[n.meta as ReactionKind] || n.meta;
+      return `${n.actor.name} reacted ${label ? `“${label}”` : ''} to your post`;
+    }
+    case 'comment': return `${n.actor.name} commented on your post`;
+    case 'check': return `${n.actor.name} is checking your pledge — show us`;
+    case 'verdict': return n.meta === '-1'
+      ? `${n.actor.name} judged your proof: Not it (−1 realness)`
+      : `${n.actor.name} judged your proof: Real (+1 realness)`;
+    case 'proof': return `${n.actor.name} delivered proof on a pledge you’re checking — judge it`;
+    case 'lapse': return `Your pledge lapsed with no proof — −${LAPSE_PENALTY} realness`;
+  }
+}
+
 export interface SeatStats { claimed: number; total: number; }
 export interface SessionUser { id: string; email?: string; }
 
