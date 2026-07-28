@@ -1,9 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { addComment, getComments, toggleReaction } from '@/lib/data';
 import { Comment, Post, REACTION_KINDS, REACTION_LABELS, ReactionKind, COMMENT_MAX, timeAgo } from '@/lib/types';
 import { IconComment, IconRealness, ReactionIcon } from './Icon';
+import { Avatar, Lightbox, Tip } from './primitives';
 import PledgeBlock from './PledgeBlock';
 
 export default function PostCard({ post, canInteract, meId = null, onChanged }: { post: Post; canInteract: boolean; meId?: string | null; onChanged?: () => void }) {
@@ -21,7 +23,7 @@ export default function PostCard({ post, canInteract, meId = null, onChanged }: 
     const on = !mine.includes(kind);
     setMine((m) => (on ? [...m, kind] : m.filter((k) => k !== kind)));
     setReactions((r) => ({ ...r, [kind]: Math.max(0, r[kind] + (on ? 1 : -1)) }));
-    try { await toggleReaction(post.id, kind, on); } catch { /* optimistic; refresh reconciles */ }
+    try { await toggleReaction(post.id, kind, on); } catch { /* optimistic */ }
   }
 
   async function openComments() {
@@ -48,20 +50,22 @@ export default function PostCard({ post, canInteract, meId = null, onChanged }: 
   return (
     <article className="post">
       <div className="post-head">
-        <div className="avatar">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={post.author.avatar_url || '/assets/avatar-a1.svg'} alt="" />
-        </div>
+        <Link href={`/u/${post.author.handle}`} aria-label={post.author.name}>
+          <Avatar src={post.author.avatar_url} name={post.author.name} size={40} />
+        </Link>
         <div className="post-who">
-          <div className="post-name"><Link href={`/u/${post.author.handle}`}>{post.author.name}</Link></div>
+          <div className="post-topline">
+            <span className="post-name"><Link href={`/u/${post.author.handle}`}>{post.author.name}</Link></span>
+            <span className="post-headline">{post.author.headline}</span>
+          </div>
           <div className="post-meta">
-            <span>{post.author.headline}</span>
-            <span>·</span>
             <span className="seat">seat {String(post.author.seat_no).padStart(3, '0')}</span>
-            <span>·</span>
-            <span className={`meta-realness${(post.author.realness ?? 0) < 0 ? ' neg' : ''}`} title="Realness"><IconRealness size={11} /> {post.author.realness ?? 0}</span>
-            <span>·</span>
-            <span>{timeAgo(post.created_at)}</span>
+            <Tip label={`${post.author.realness ?? 0} realness — verified follow-through`}>
+              <span className={`meta-realness${(post.author.realness ?? 0) < 0 ? ' neg' : ''}`}>
+                <IconRealness size={11} /> {post.author.realness ?? 0}
+              </span>
+            </Tip>
+            <span className="post-time">{timeAgo(post.created_at)}</span>
           </div>
         </div>
       </div>
@@ -71,29 +75,36 @@ export default function PostCard({ post, canInteract, meId = null, onChanged }: 
       <div className="post-body">{post.body}</div>
 
       {post.image_url && (
-        <div className="post-image">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={post.image_url} alt="" loading="lazy" />
-        </div>
+        <Lightbox src={post.image_url} alt="Post image, full size">
+          <button className="post-image" aria-label="View image full size">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={post.image_url} alt="" loading="lazy" />
+          </button>
+        </Lightbox>
       )}
 
       <div className="post-foot">
-        {REACTION_KINDS.map((k) => (
-          <button key={k} className={`react-chip k-${k}${mine.includes(k) ? ' on' : ''}`}
-            onClick={() => void onReact(k)} aria-pressed={mine.includes(k)}
-            title={REACTION_LABELS[k]}>
-            <ReactionIcon kind={k} />
-            {REACTION_LABELS[k]}{reactions[k] > 0 ? ` ${reactions[k]}` : ''}
-          </button>
-        ))}
-        <button className="react-chip comment-toggle" onClick={() => void openComments()} aria-expanded={openThread}>
+        <div className="react-row" role="group" aria-label="Reactions">
+          {REACTION_KINDS.map((k) => (
+            <Tip key={k} label={REACTION_LABELS[k]}>
+              <button className={`react-chip k-${k}${mine.includes(k) ? ' on' : ''}`}
+                onClick={() => void onReact(k)} aria-pressed={mine.includes(k)}
+                aria-label={REACTION_LABELS[k]}>
+                <ReactionIcon kind={k} />
+                {reactions[k] > 0 && <span className="rc-n">{reactions[k]}</span>}
+              </button>
+            </Tip>
+          ))}
+        </div>
+        <button className="comment-toggle" onClick={() => void openComments()} aria-expanded={openThread}>
           <IconComment />
-          {count > 0 ? count : 'Comment'}
+          {count > 0 ? `${count} ${count === 1 ? 'comment' : 'comments'}` : 'Comment'}
         </button>
       </div>
 
       {openThread && (
         <div className="thread">
+          {comments === null && <div className="skel-line" />}
           {roots.map((c) => (
             <div key={c.id}>
               <CommentRow c={c} onReply={canInteract ? () => setReplyTo(c) : undefined} />
@@ -114,7 +125,7 @@ export default function PostCard({ post, canInteract, meId = null, onChanged }: 
                 aria-label="Write a comment"
               />
               {replyTo && <button className="btn-ghost" onClick={() => setReplyTo(null)}>cancel</button>}
-              <button className="btn btn-secondary" style={{ padding: '8px 16px', fontSize: 13 }} disabled={!draft.trim() || busy} onClick={() => void submitComment()}>
+              <button className="btn btn-secondary btn-sm" disabled={!draft.trim() || busy} onClick={() => void submitComment()}>
                 Reply
               </button>
             </div>
@@ -128,10 +139,7 @@ export default function PostCard({ post, canInteract, meId = null, onChanged }: 
 function CommentRow({ c, reply, onReply }: { c: Comment; reply?: boolean; onReply?: () => void }) {
   return (
     <div className={`comment${reply ? ' reply' : ''}`}>
-      <div className="avatar sm">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={c.author.avatar_url || '/assets/avatar-a1.svg'} alt="" />
-      </div>
+      <Avatar src={c.author.avatar_url} name={c.author.name} size={30} />
       <div className="comment-main">
         <div className="comment-head">
           <span className="comment-name">{c.author.name}</span>

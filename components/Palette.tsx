@@ -1,67 +1,64 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+/* ⌘K — built on cmdk, the same primitive behind Vercel and Linear's palettes. */
+import { Command } from 'cmdk';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signOut } from '@/lib/data';
 
-interface Item { kind: string; label: string; act: () => void; }
-
 export default function Palette({ myHandle }: { myHandle?: string | null }) {
   const [open, setOpen] = useState(false);
-  const [q, setQ] = useState('');
-  const [sel, setSel] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
-
-  const items: Item[] = [
-    { kind: 'go', label: 'Feed — the table', act: () => router.push('/feed') },
-    ...(myHandle ? [{ kind: 'go', label: 'My profile', act: () => router.push(`/u/${myHandle}`) }] : []),
-    { kind: 'do', label: 'New post', act: () => { router.push('/feed'); setTimeout(() => document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus(), 350); } },
-    { kind: 'go', label: 'Landing page', act: () => router.push('/') },
-    { kind: 'do', label: 'Sign out', act: () => { void signOut(); } },
-  ];
-  const filtered = items.filter((i) => i.label.toLowerCase().includes(q.trim().toLowerCase()));
 
   const onKey = useCallback((e: KeyboardEvent) => {
     const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen((o) => !o); setQ(''); setSel(0); }
-    else if (e.key === 'Escape') setOpen(false);
-    else if (e.key === '/' && tag !== 'input' && tag !== 'textarea') { e.preventDefault(); setOpen(true); setQ(''); setSel(0); }
-  }, []);
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen((o) => !o); }
+    else if (e.key === '/' && tag !== 'input' && tag !== 'textarea' && !open) { e.preventDefault(); setOpen(true); }
+  }, [open]);
 
   useEffect(() => {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [onKey]);
 
-  useEffect(() => { if (open) setTimeout(() => inputRef.current?.focus(), 20); }, [open]);
+  function go(fn: () => void) { setOpen(false); fn(); }
 
   if (!open) return null;
   return (
     <div className="pal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-      <div className="pal" role="dialog" aria-modal="true" aria-label="Command palette">
+      <Command className="pal" label="Command palette" loop>
         <div className="pal-head">
-          <input
-            ref={inputRef} className="pal-input" placeholder="Type a command…" value={q}
-            onChange={(e) => { setQ(e.target.value); setSel(0); }}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => (s + 1) % Math.max(1, filtered.length)); }
-              else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => (s - 1 + filtered.length) % Math.max(1, filtered.length)); }
-              else if (e.key === 'Enter' && filtered[sel]) { setOpen(false); filtered[sel].act(); }
-            }}
-          />
+          <Command.Input className="pal-input" placeholder="Type a command…" autoFocus />
           <kbd>esc</kbd>
         </div>
-        <ul className="pal-list" role="listbox">
-          {filtered.map((it, i) => (
-            <li key={it.label} className={`pal-item${i === sel ? ' sel' : ''}`} role="option" aria-selected={i === sel}
-              onMouseMove={() => setSel(i)} onClick={() => { setOpen(false); it.act(); }}>
-              <span className="pal-kind">{it.kind}</span>
-              <span className="pal-label">{it.label}</span>
-            </li>
-          ))}
-        </ul>
+        <Command.List className="pal-list">
+          <Command.Empty className="pal-empty">Nothing matches. The circle is small on purpose.</Command.Empty>
+          <Command.Group heading="Go" className="pal-group">
+            <Command.Item className="pal-item" onSelect={() => go(() => router.push('/feed'))}>
+              <span className="pal-kind">go</span>Feed — the table
+            </Command.Item>
+            {myHandle && (
+              <Command.Item className="pal-item" onSelect={() => go(() => router.push(`/u/${myHandle}`))}>
+                <span className="pal-kind">go</span>My profile
+              </Command.Item>
+            )}
+            <Command.Item className="pal-item" onSelect={() => go(() => router.push('/'))}>
+              <span className="pal-kind">go</span>Landing page
+            </Command.Item>
+          </Command.Group>
+          <Command.Group heading="Do" className="pal-group">
+            <Command.Item className="pal-item" onSelect={() => go(() => {
+              router.push('/feed');
+              setTimeout(() => document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus(), 350);
+            })}>
+              <span className="pal-kind">do</span>New post
+            </Command.Item>
+            <Command.Item className="pal-item" onSelect={() => go(() => { void signOut(); })}>
+              <span className="pal-kind">do</span>Sign out
+            </Command.Item>
+          </Command.Group>
+        </Command.List>
         <div className="pal-foot"><span><kbd>↑↓</kbd> navigate</span><span><kbd>↵</kbd> select</span><span><kbd>esc</kbd> close</span></div>
-      </div>
+      </Command>
     </div>
   );
 }

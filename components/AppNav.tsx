@@ -1,14 +1,17 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { myProfile, seatStats, signOut, DEMO_MODE } from '@/lib/data';
 import { Profile, SeatStats } from '@/lib/types';
 import Palette from './Palette';
-import { IconSignOut } from './Icon';
+import { Avatar, Menu } from './primitives';
+import { IconRealness } from './Icon';
 
 export default function AppNav() {
   const [me, setMe] = useState<Profile | null>(null);
   const [seats, setSeats] = useState<SeatStats>({ claimed: 0, total: 500 });
+  const router = useRouter();
 
   useEffect(() => {
     void myProfile().then(setMe);
@@ -31,14 +34,28 @@ export default function AppNav() {
               ⌘K
             </button>
             {me && (
-              <Link href={`/u/${me.handle}`} className="nav-avatar" aria-label="My profile">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={me.avatar_url || '/assets/avatar-a1.svg'} alt={me.name} />
-              </Link>
+              <Menu
+                trigger={
+                  <button className="nav-avatar-btn" aria-label="Account menu">
+                    <Avatar src={me.avatar_url} name={me.name} size={32} />
+                  </button>
+                }
+                items={[
+                  {
+                    label: (
+                      <span className="dd-who">
+                        <b>{me.name}</b>
+                        <i><IconRealness size={11} /> {me.realness ?? 0} realness · seat {String(me.seat_no).padStart(3, '0')}</i>
+                      </span>
+                    ),
+                    onSelect: () => router.push(`/u/${me.handle}`),
+                  },
+                  { label: 'My profile', onSelect: () => router.push(`/u/${me.handle}`), separatorAbove: true },
+                  { label: 'The table', onSelect: () => router.push('/feed') },
+                  { label: 'Sign out', onSelect: () => { void signOut(); }, danger: true, separatorAbove: true },
+                ]}
+              />
             )}
-            <button className="icon-btn" aria-label="Sign out" title="Sign out" onClick={() => void signOut()}>
-              <IconSignOut />
-            </button>
           </div>
         </div>
       </header>

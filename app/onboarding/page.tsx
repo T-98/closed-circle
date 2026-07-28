@@ -1,4 +1,5 @@
 'use client';
+import { toast } from 'sonner';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { claimSeat, getUser, myProfile } from '@/lib/data';
@@ -37,6 +38,7 @@ export default function Onboarding() {
       { text: `✓ seat ${String(res.seat).padStart(3, '0')} of 500 is yours`, cls: 'ok' },
       { text: '> pulling up a chair…' },
     ]);
+    toast(`Seat ${String(res.seat).padStart(3, '0')} of 500 is yours. Bring your realness.`);
     setTimeout(() => router.push('/feed'), 900);
   }
 

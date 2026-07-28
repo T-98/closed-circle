@@ -1,8 +1,11 @@
 'use client';
+import * as Tabs from '@radix-ui/react-tabs';
 import { useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { createPost } from '@/lib/data';
-import { POST_MAX, Profile } from '@/lib/types';
+import { POST_MAX, Profile, timeLeft } from '@/lib/types';
 import { IconImage, IconRealness, IconSend, IconX } from './Icon';
+import { Avatar, Pop } from './primitives';
 
 type Mode = 'post' | 'pledge';
 const QUICK: { label: string; hours: number }[] = [
@@ -44,6 +47,7 @@ export default function Composer({ me, onPosted }: { me: Profile; onPosted: () =
     setBusy(true);
     try {
       await createPost(body.trim(), file, mode === 'pledge' ? deadlineIso : null);
+      toast(mode === 'pledge' ? 'Pledged. The circle is watching the clock with you.' : 'Posted to the table.');
       setBody(''); setFile(null); setPreview(null); setDeadline(''); setMode('post');
       onPosted();
     } finally { setBusy(false); }
@@ -51,20 +55,15 @@ export default function Composer({ me, onPosted }: { me: Profile; onPosted: () =
 
   return (
     <div className="composer">
-      <div className="composer-tabs" role="tablist" aria-label="Post type">
-        <button role="tab" aria-selected={mode === 'post'} className={`composer-tab${mode === 'post' ? ' on' : ''}`} onClick={() => setMode('post')}>
-          Post
-        </button>
-        <button role="tab" aria-selected={mode === 'pledge'} className={`composer-tab${mode === 'pledge' ? ' on' : ''}`} onClick={() => setMode('pledge')}>
-          <IconRealness /> Pledge
-        </button>
-        {mode === 'pledge' && <span className="composer-tab-hint">say it in public. deliver proof before it expires. the circle keeps score.</span>}
-      </div>
+      <Tabs.Root value={mode} onValueChange={(v) => setMode(v as Mode)}>
+        <Tabs.List className="composer-tabs" aria-label="Post type">
+          <Tabs.Trigger value="post" className="composer-tab">Post</Tabs.Trigger>
+          <Tabs.Trigger value="pledge" className="composer-tab"><IconRealness /> Pledge</Tabs.Trigger>
+          {mode === 'pledge' && <span className="composer-tab-hint">deliver proof before it expires. the circle keeps score.</span>}
+        </Tabs.List>
+      </Tabs.Root>
       <div className="composer-body">
-        <div className="avatar">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={me.avatar_url || '/assets/avatar-a1.svg'} alt="" />
-        </div>
+        <Avatar src={me.avatar_url} name={me.name} size={40} />
         <textarea
           value={body}
           onChange={(e) => setBody(e.target.value)}
@@ -75,14 +74,27 @@ export default function Composer({ me, onPosted }: { me: Profile; onPosted: () =
       </div>
       {mode === 'pledge' && (
         <div className="pledge-deadline">
-          <span className="pd-label">expires</span>
-          {QUICK.map((q) => (
-            <button key={q.label} className={`pd-chip${deadline && Math.abs(new Date(deadline).getTime() - Date.now() - q.hours * 3600_000) < 90_000 ? ' on' : ''}`} onClick={() => quick(q.hours)}>
-              {q.label}
-            </button>
-          ))}
-          <input type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} aria-label="Pledge deadline" />
-          {!deadlineValid && deadline && <span className="pd-bad">must be in the future</span>}
+          <Pop
+            trigger={
+              <button className={`pd-trigger${deadlineIso && deadlineValid ? ' set' : ''}`}>
+                <IconRealness size={12} />
+                {deadlineIso && deadlineValid ? `expires ${timeLeft(deadlineIso).replace(' left', '')} from now` : 'set the expiry'}
+              </button>
+            }
+          >
+            <div className="pd-pop">
+              <div className="pd-label">the clock starts when you post</div>
+              <div className="pd-chips">
+                {QUICK.map((q) => (
+                  <button key={q.label} className={`pd-chip${deadline && Math.abs(new Date(deadline).getTime() - Date.now() - q.hours * 3600_000) < 90_000 ? ' on' : ''}`} onClick={() => quick(q.hours)}>
+                    {q.label}
+                  </button>
+                ))}
+              </div>
+              <input type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} aria-label="Pledge deadline" />
+              {!deadlineValid && deadline && <span className="pd-bad">must be in the future</span>}
+            </div>
+          </Pop>
         </div>
       )}
       {preview && (

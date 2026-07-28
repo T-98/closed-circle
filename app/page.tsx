@@ -154,9 +154,12 @@ export default function Landing() {
                   PLEDGE: lease signed on the second location by Friday — or I tell you all exactly why I flinched.
                 </div>
                 <div className="post-foot">
-                  <span className="react-chip on"><ReactionIcon kind="respect" /> Respect 6</span>
-                  <span className="react-chip on k-real"><ReactionIcon kind="real" /> Real 3</span>
-                  <span className="react-chip on k-ship"><ReactionIcon kind="ship" /> Ship it 2</span>
+                  <div className="react-row">
+                    <span className="react-chip on"><ReactionIcon kind="respect" /><span className="rc-n">6</span></span>
+                    <span className="react-chip on k-real"><ReactionIcon kind="real" /><span className="rc-n">3</span></span>
+                    <span className="react-chip on k-ship"><ReactionIcon kind="ship" /><span className="rc-n">2</span></span>
+                  </div>
+                  <span className="comment-toggle" style={{ pointerEvents: 'none' }}>2 comments</span>
                 </div>
               </article>
               <div className="demo-outcomes">

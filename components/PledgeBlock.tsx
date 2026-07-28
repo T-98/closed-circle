@@ -2,7 +2,9 @@
 /* The accountability surface of a pledge card:
    status strip → realness checks → proof → verdicts. */
 import { useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { realnessCheck, setVerdict, submitProof } from '@/lib/data';
+import { Lightbox } from './primitives';
 import { LAPSE_PENALTY, Post, pledgeStatus, timeAgo, timeLeft } from '@/lib/types';
 import { IconImage, IconRealness, IconX } from './Icon';
 
@@ -24,6 +26,7 @@ export default function PledgeBlock({ post, meId, onChanged }: { post: Post; meI
   async function onCheck() {
     if (checked || isAuthor || !meId) return;
     setChecked(true); setCheckCount((n) => n + 1);
+    toast(`You're checking ${post.author.name}. They'll see it.`);
     try { await realnessCheck(post.id); } catch { /* optimistic */ }
   }
 
@@ -34,6 +37,7 @@ export default function PledgeBlock({ post, meId, onChanged }: { post: Post; meI
     setVerdictState(next);
     setUp((n) => n + (v === 1 ? (next === 1 ? 1 : -1) : prev === 1 ? -1 : 0));
     setDown((n) => n + (v === -1 ? (next === -1 ? 1 : -1) : prev === -1 ? -1 : 0));
+    if (next !== 0) toast(next === 1 ? `+1 realness to ${post.author.name}.` : `−1. Receipts weren't it.`);
     try { await setVerdict(post.id, v, prev); } catch { /* optimistic */ }
   }
 
@@ -50,6 +54,7 @@ export default function PledgeBlock({ post, meId, onChanged }: { post: Post; meI
     setBusy(true);
     try {
       await submitProof(post.id, proofBody.trim(), proofFile);
+      toast('Receipts delivered. The circle will judge.');
       setProofOpen(false);
       onChanged();
     } finally { setBusy(false); }
@@ -81,10 +86,12 @@ export default function PledgeBlock({ post, meId, onChanged }: { post: Post; meI
           <div className="proof-label">the receipts</div>
           {post.proof_body && <p className="proof-body">{post.proof_body}</p>}
           {post.proof_image_url && (
-            <div className="proof-image">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={post.proof_image_url} alt="Proof of delivery" loading="lazy" />
-            </div>
+            <Lightbox src={post.proof_image_url} alt="Proof of delivery, full size">
+              <button className="proof-image" aria-label="View proof full size">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={post.proof_image_url} alt="Proof of delivery" loading="lazy" />
+              </button>
+            </Lightbox>
           )}
           <div className="proof-verdicts">
             {!isAuthor && meId ? (

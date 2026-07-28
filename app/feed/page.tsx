@@ -29,7 +29,16 @@ export default function FeedPage() {
       <AppNav />
       <main className="app-main">
         {me && <Composer me={me} onPosted={refresh} />}
-        {posts === null && <div className="page-note">pulling up chairs…</div>}
+        {posts === null && (
+          <>
+            {[0, 1, 2].map((i) => (
+              <div className="post skel-post" key={i} aria-hidden="true">
+                <div className="post-head"><div className="skel-av" /><div style={{ flex: 1 }}><div className="skel-line w40" /><div className="skel-line w25" /></div></div>
+                <div style={{ padding: '14px 18px 18px' }}><div className="skel-line" /><div className="skel-line w80" /><div className="skel-line w60" /></div>
+              </div>
+            ))}
+          </>
+        )}
         {posts?.map((p) => <PostCard key={p.id} post={p} canInteract={!!me} meId={me?.id ?? null} onChanged={refresh} />)}
         {posts && posts.length === 0 && (
           <div className="empty">
