@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" font-family="ui-monospace,'SF Mono',Menlo,monospace">
+<defs><radialGradient id="g" cx="50%" cy="0%" r="90%">
+<stop offset="0%" stop-color="#52a8ff" stop-opacity="0.14"/><stop offset="100%" stop-color="#52a8ff" stop-opacity="0"/>
+</radialGradient>
+<pattern id="gr" width="48" height="48" patternUnits="userSpaceOnUse">
+<path d="M 48 0 L 0 0 0 48" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+</pattern></defs>
+<rect width="1200" height="300" fill="#0a0a0a"/><rect width="1200" height="300" fill="url(#gr)"/>
+<ellipse cx="600" cy="20" rx="640" ry="260" fill="url(#g)"/>
+<circle cx="1050" cy="150" r="170" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1.5" stroke-dasharray="3 9"/>
+<circle cx="1050.0" cy="30.0" r="6" fill="#111" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/><circle cx="1120.5" cy="52.9" r="6" fill="#111" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/><circle cx="1164.1" cy="112.9" r="7.5" fill="rgba(82,168,255,0.15)" stroke="#52a8ff" stroke-width="1.6"/><circle cx="1164.1" cy="112.9" r="13" fill="none" stroke="#52a8ff" stroke-opacity="0.25" stroke-width="1"/><circle cx="1164.1" cy="187.1" r="6" fill="#111" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/><circle cx="1120.5" cy="247.1" r="6" fill="#111" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/><circle cx="1050.0" cy="270.0" r="6" fill="#111" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/><circle cx="979.5" cy="247.1" r="6" fill="#111" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/><circle cx="935.9" cy="187.1" r="6" fill="#111" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/><circle cx="935.9" cy="112.9" r="6" fill="#111" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/><circle cx="979.5" cy="52.9" r="6" fill="#111" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/>
+</svg>

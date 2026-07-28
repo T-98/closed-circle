@@ -1,0 +1,140 @@
+/* Iconography — hand-drawn 1.6px-stroke set in the site's schematic language. */
+import { ReactionKind } from '@/lib/types';
+
+const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+
+export function IconComment({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+      <path d="M3 4.5 h14 v9 h-8 l-3.5 3 v-3 H3 Z" />
+      <line x1="6.5" y1="8" x2="13.5" y2="8" strokeOpacity="0.6" />
+      <line x1="6.5" y1="10.8" x2="11" y2="10.8" strokeOpacity="0.6" />
+    </svg>
+  );
+}
+
+export function IconImage({ size = 17 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+      <rect x="3" y="3.5" width="14" height="13" rx="2.5" />
+      <circle cx="7.2" cy="7.8" r="1.4" />
+      <path d="M3.5 14 l4.3 -3.8 l3.4 3 l2.6 -2.2 l2.7 2.6" />
+    </svg>
+  );
+}
+
+export function IconSend({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+      <path d="M3 10 L17 3.5 L13 16.5 L10.2 11 L3 10 Z" />
+      <line x1="10.2" y1="11" x2="17" y2="3.5" strokeOpacity="0.6" />
+    </svg>
+  );
+}
+
+export function IconSignOut({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+      <path d="M8 3.5 H4.5 v13 H8" />
+      <path d="M12.5 6.5 L16 10 l-3.5 3.5" />
+      <line x1="16" y1="10" x2="8" y2="10" />
+    </svg>
+  );
+}
+
+export function IconEdit({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+      <path d="M4 16 l1 -3.6 L13.6 3.8 a1.7 1.7 0 0 1 2.5 2.5 L7.5 15 Z" />
+    </svg>
+  );
+}
+
+export function IconX({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+      <line x1="5" y1="5" x2="15" y2="15" /><line x1="15" y1="5" x2="5" y2="15" />
+    </svg>
+  );
+}
+
+/* ---------- realness seal ----------
+   The realness point: a notched seal around one honest heartbeat.
+   Earned when the circle verifies you did what you said. */
+export function IconRealness({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+      <circle cx="10" cy="10" r="7.6" strokeDasharray="3.2 2.2" />
+      <path d="M5.5 10.5 h2.2 l1.2 -3.2 l1.9 6 l1.3 -2.8 h2.4" strokeWidth={1.5} />
+    </svg>
+  );
+}
+
+/* ---------- reaction glyphs ---------- */
+/* respect: the nod — two raised chevrons        real: the level — a plumb line hitting center
+   felt: the pulse — one honest heartbeat        ship: the vector — up and to the right, grounded */
+export function ReactionIcon({ kind, size = 15 }: { kind: ReactionKind; size?: number }) {
+  switch (kind) {
+    case 'respect':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+          <path d="M4.5 11.5 L10 6.5 l5.5 5" />
+          <path d="M4.5 16 L10 11 l5.5 5" strokeOpacity="0.55" />
+        </svg>
+      );
+    case 'real':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+          <circle cx="10" cy="10" r="6.7" />
+          <circle cx="10" cy="10" r="2.6" strokeOpacity="0.6" />
+          <line x1="10" y1="1.8" x2="10" y2="5.2" />
+        </svg>
+      );
+    case 'felt':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+          <path d="M2.5 10.5 h4 l2 -5.5 l3 10 l2 -4.5 h4" />
+        </svg>
+      );
+    case 'ship':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+          <path d="M4.5 12.5 L10 4.5 l5.5 8" />
+          <line x1="5.5" y1="16" x2="14.5" y2="16" strokeOpacity="0.55" />
+        </svg>
+      );
+  }
+}
+
+/* ---------- provider marks (mono, on-theme) ---------- */
+export function ProviderIcon({ provider }: { provider: 'google' | 'apple' | 'twitter' | 'linkedin_oidc' }) {
+  const common = { width: 18, height: 18, viewBox: '0 0 24 24' };
+  switch (provider) {
+    case 'google':
+      return (
+        <svg {...common} fill="none" stroke="currentColor" strokeWidth={1.7}>
+          <circle cx="12" cy="12" r="8.6" />
+          <path d="M12 12 h8.4 M12 12 v-8.4" strokeOpacity="0.55" />
+          <path d="M20.6 12 a8.6 8.6 0 0 1 -14.7 6.1" />
+        </svg>
+      );
+    case 'apple':
+      return (
+        <svg {...common} fill="currentColor">
+          <path d="M16.7 12.9c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.9-1.6 0-3.1 1-4 2.4-1.7 2.9-.4 7.3 1.2 9.7.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.4 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.5-3.7zM14.4 5.6c.7-.8 1.1-1.9 1-3.1-1 .1-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z" />
+        </svg>
+      );
+    case 'twitter':
+      return (
+        <svg {...common} fill="currentColor">
+          <path d="M18.9 2h3.4l-7.4 8.5L23.6 22h-6.8l-5.3-7-6.1 7H2l7.9-9.1L1.6 2h7l4.8 6.3L18.9 2zm-1.2 18h1.9L7.6 3.9H5.6L17.7 20z" />
+        </svg>
+      );
+    case 'linkedin_oidc':
+      return (
+        <svg {...common} fill="currentColor">
+          <path d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM.24 8.31h4.52V23H.24V8.31zM8.34 8.31h4.33v2h.06c.6-1.14 2.08-2.34 4.28-2.34 4.58 0 5.42 3.01 5.42 6.92V23h-4.51v-7.1c0-1.7-.03-3.88-2.37-3.88-2.37 0-2.73 1.85-2.73 3.76V23H8.34V8.31z" />
+        </svg>
+      );
+  }
+}
