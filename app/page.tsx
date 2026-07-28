@@ -5,11 +5,9 @@ import { DEMO_MODE, getUser, myProfile, seatStats, signIn, Provider } from '@/li
 import { SeatStats } from '@/lib/types';
 import { IconRealness, ProviderIcon, ReactionIcon } from '@/components/Icon';
 
+/* One door for the pilot. Apple / X / LinkedIn can return when they earn it. */
 const PROVIDERS: { id: Provider; label: string }[] = [
   { id: 'google', label: 'Continue with Google' },
-  { id: 'apple', label: 'Continue with Apple' },
-  { id: 'twitter', label: 'Continue with X' },
-  { id: 'linkedin_oidc', label: 'Continue with LinkedIn' },
 ];
 
 export default function Landing() {
