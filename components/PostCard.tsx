@@ -66,6 +66,8 @@ export default function PostCard({ post, canInteract, meId = null, onChanged }: 
               </span>
             </Tip>
             <span className="post-time">{timeAgo(post.created_at)}</span>
+            {post.whyRanked === 'verdict' && <span className="why-chip w-verdict">needs your verdict</span>}
+            {post.whyRanked === 'closing' && <span className="why-chip w-closing">closing soon</span>}
           </div>
         </div>
       </div>

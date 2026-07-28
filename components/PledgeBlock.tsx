@@ -27,7 +27,10 @@ export default function PledgeBlock({ post, meId, onChanged }: { post: Post; meI
     if (checked || isAuthor || !meId) return;
     setChecked(true); setCheckCount((n) => n + 1);
     toast(`You're checking ${post.author.name}. They'll see it.`);
-    try { await realnessCheck(post.id); } catch { /* optimistic */ }
+    try { await realnessCheck(post.id); } catch (e) {
+      setChecked(false); setCheckCount((n) => n - 1);
+      toast.error(e instanceof Error ? e.message : 'Check did not land.');
+    }
   }
 
   async function onVerdict(v: 1 | -1) {
@@ -38,7 +41,11 @@ export default function PledgeBlock({ post, meId, onChanged }: { post: Post; meI
     setUp((n) => n + (v === 1 ? (next === 1 ? 1 : -1) : prev === 1 ? -1 : 0));
     setDown((n) => n + (v === -1 ? (next === -1 ? 1 : -1) : prev === -1 ? -1 : 0));
     if (next !== 0) toast(next === 1 ? `+1 realness to ${post.author.name}.` : `−1. Receipts weren't it.`);
-    try { await setVerdict(post.id, v, prev); } catch { /* optimistic */ }
+    try { await setVerdict(post.id, v, prev); } catch (e) {
+      setVerdictState(prev);
+      setUp(post.verdictUp); setDown(post.verdictDown);
+      toast.error(e instanceof Error ? e.message : 'Verdict did not land.');
+    }
   }
 
   function pickProofImage(f: File | undefined) {
@@ -57,6 +64,8 @@ export default function PledgeBlock({ post, meId, onChanged }: { post: Post; meI
       toast('Receipts delivered. The circle will judge.');
       setProofOpen(false);
       onChanged();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not deliver proof. Try again.');
     } finally { setBusy(false); }
   }
 

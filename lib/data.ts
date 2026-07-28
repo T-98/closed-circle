@@ -3,9 +3,20 @@
    the demo store (no env vars) or Supabase (env vars present). */
 import { DEMO_MODE, supabase } from './supabase/client';
 import { demo } from './demo';
+import { rankFeed } from './rank';
 import { Comment, Post, Profile, ReactionKind, SeatStats } from './types';
 
 export { DEMO_MODE };
+
+/* Supabase/PostgREST errors are plain objects — thrown raw they render as
+   "[object Object]" in the Next.js overlay. Always convert to a real Error
+   with a readable message (and a fix hint for schema drift). */
+function fail(ctx: string, error: { message?: string; code?: string; details?: string } | null): never {
+  const msg = error?.message || 'unknown error';
+  const schemaDrift = error?.code === 'PGRST204' || /schema cache|column .* does not exist|relation .* does not exist|function .* does not exist/i.test(msg);
+  const hint = schemaDrift ? ' — your database schema is behind the app. Run `supabase db push` from the project folder, then reload.' : '';
+  throw new Error(`${ctx} failed: ${msg}${hint}`);
+}
 
 export type Provider = 'google' | 'apple' | 'twitter' | 'linkedin_oidc';
 
@@ -67,7 +78,7 @@ export async function updateProfile(fields: Partial<Profile>): Promise<Profile |
   const user = await getUser();
   if (!user) return null;
   const { data, error } = await supabase().from('profiles').update(fields).eq('id', user.id).select().single();
-  if (error) throw error;
+  if (error) fail('saving your profile', error);
   return data as Profile;
 }
 
@@ -90,7 +101,7 @@ export async function uploadImage(file: File, kind: 'post' | 'avatar' | 'cover')
   const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
   const path = `${user.id}/${kind}-${Date.now()}.${ext}`;
   const { error } = await supabase().storage.from('images').upload(path, file, { upsert: true });
-  if (error) throw error;
+  if (error) fail('uploading the image', error);
   return supabase().storage.from('images').getPublicUrl(path).data.publicUrl;
 }
 
@@ -129,14 +140,18 @@ function shapePost(row: any, myId: string | null): Post {
 }
 
 export async function getFeed(): Promise<Post[]> {
-  if (DEMO_MODE) return demo.feed();
+  if (DEMO_MODE) {
+    const u = await demo.getUser();
+    return rankFeed(await demo.feed(), u?.id ?? null);
+  }
   await supabase().rpc('settle_pledges').then(() => undefined, () => undefined); // lapse overdue pledges + drain realness
   const user = await getUser();
   const { data, error } = await supabase()
     .from('posts').select(POST_SELECT)
     .order('created_at', { ascending: false }).limit(100);
-  if (error) throw error;
-  return (data || []).map((r) => shapePost(r, user?.id ?? null));
+  if (error) fail('loading the feed', error);
+  const myId = user?.id ?? null;
+  return rankFeed((data || []).map((r) => shapePost(r, myId)), myId);
 }
 
 export async function postsByAuthor(handle: string): Promise<Post[]> {
@@ -165,7 +180,7 @@ export async function createPost(body: string, imageFile: File | null, deadline:
     author_id: user.id, body, image_url,
     kind: deadline ? 'pledge' : 'post', deadline,
   });
-  if (error) throw error;
+  if (error) fail(deadline ? 'creating the pledge' : 'creating the post', error);
 }
 
 /* ---------------- realness ---------------- */
@@ -174,7 +189,8 @@ export async function realnessCheck(postId: string): Promise<void> {
   if (DEMO_MODE) { demo.realnessCheck(postId); return; }
   const user = await getUser();
   if (!user) throw new Error('not signed in');
-  await supabase().from('pledge_checks').insert({ post_id: postId, user_id: user.id });
+  const { error } = await supabase().from('pledge_checks').insert({ post_id: postId, user_id: user.id });
+  if (error) fail('realness check', error);
 }
 
 export async function submitProof(postId: string, body: string, imageFile: File | null): Promise<void> {
@@ -189,15 +205,21 @@ export async function submitProof(postId: string, body: string, imageFile: File 
   const { error } = await supabase().from('posts')
     .update({ proof_body: body, proof_image_url, proof_at: new Date().toISOString() })
     .eq('id', postId);
-  if (error) throw error;
+  if (error) fail('delivering proof', error);
 }
 
 export async function setVerdict(postId: string, value: 1 | -1, prev: 1 | -1 | 0): Promise<void> {
   if (DEMO_MODE) { demo.setVerdict(postId, value); return; }
   const user = await getUser();
   if (!user) throw new Error('not signed in');
-  if (prev !== 0) await supabase().from('pledge_verdicts').delete().match({ post_id: postId, user_id: user.id });
-  if (prev !== value) await supabase().from('pledge_verdicts').insert({ post_id: postId, user_id: user.id, value });
+  if (prev !== 0) {
+    const { error } = await supabase().from('pledge_verdicts').delete().match({ post_id: postId, user_id: user.id });
+    if (error) fail('withdrawing your verdict', error);
+  }
+  if (prev !== value) {
+    const { error } = await supabase().from('pledge_verdicts').insert({ post_id: postId, user_id: user.id, value });
+    if (error) fail('recording your verdict', error);
+  }
 }
 
 /* ---------------- comments & reactions ---------------- */
@@ -217,7 +239,7 @@ export async function addComment(postId: string, body: string, parentId: string 
   const { data, error } = await supabase()
     .from('comments').insert({ post_id: postId, author_id: user.id, body, parent_id: parentId })
     .select('*, author:profiles(*)').single();
-  if (error) throw error;
+  if (error) fail('adding your comment', error);
   return data as unknown as Comment;
 }
 

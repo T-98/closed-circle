@@ -11,9 +11,16 @@ import { Post, Profile } from '@/lib/types';
 export default function FeedPage() {
   const [me, setMe] = useState<Profile | null>(null);
   const [posts, setPosts] = useState<Post[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const router = useRouter();
 
-  const refresh = useCallback(() => { void getFeed().then(setPosts); }, []);
+  const refresh = useCallback(() => {
+    setLoadError(null);
+    getFeed().then(setPosts).catch((e) => {
+      setLoadError(e instanceof Error ? e.message : 'The table did not answer.');
+      setPosts((p) => p ?? []);
+    });
+  }, []);
 
   useEffect(() => {
     void getUser().then(async (u) => {
@@ -41,8 +48,15 @@ export default function FeedPage() {
             ))}
           </>
         )}
+        {loadError && (
+          <div className="feed-error" role="alert">
+            <b>The feed could not load.</b>
+            <p>{loadError}</p>
+            <button className="btn btn-secondary btn-sm" onClick={refresh}>Try again</button>
+          </div>
+        )}
         {posts?.map((p) => <PostCard key={p.id} post={p} canInteract={!!me} meId={me?.id ?? null} onChanged={refresh} />)}
-        {posts && posts.length === 0 && (
+        {posts && posts.length === 0 && !loadError && (
           <div className="empty">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/assets/empty-feed.svg" alt="" />

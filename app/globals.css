@@ -554,6 +554,24 @@ kbd {
 .post-meta { font-family: var(--font-mono); font-size: 11px; color: var(--fg-faint); display: flex; gap: 10px; align-items: center; margin-top: 1px; }
 .post-meta .seat { color: var(--green); }
 .post-time::before { content: "· "; color: var(--fg-faint); }
+
+/* why the ranker put this here — the algorithm explains itself */
+.why-chip {
+  margin-left: auto; flex-shrink: 0;
+  font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.07em; text-transform: uppercase;
+  padding: 3px 9px; border-radius: 999px; border: 1px solid;
+}
+.why-chip.w-verdict { color: var(--blue); border-color: rgba(82, 168, 255, 0.35); background: rgba(82, 168, 255, 0.08); }
+.why-chip.w-closing { color: #fbbf24; border-color: rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.08); }
+
+/* feed load failure — say what broke, offer the retry */
+.feed-error {
+  margin: 16px 18px; padding: 16px 18px;
+  border: 1px solid rgba(248, 113, 113, 0.35); border-radius: var(--radius-sm);
+  background: rgba(248, 113, 113, 0.05);
+}
+.feed-error b { display: block; font-size: 13.5px; margin-bottom: 4px; }
+.feed-error p { font-family: var(--font-mono); font-size: 12px; color: var(--fg-muted); margin-bottom: 12px; overflow-wrap: anywhere; }
 .post-body { padding: 12px 18px 0; font-size: 15px; line-height: 1.65; color: #c9c9c9; white-space: pre-wrap; word-wrap: break-word; }
 .post-image { display: block; width: calc(100% - 36px); margin: 14px 18px 0; padding: 0; background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; cursor: zoom-in; }
 .post-image img { width: 100%; max-height: 480px; object-fit: cover; transition: opacity 0.15s ease; }

@@ -55,6 +55,8 @@ export interface Post {
   verdictUp: number;
   verdictDown: number;
   myVerdict: 1 | -1 | 0;
+  /** Set by the ranker: why this item is placed where it is. */
+  whyRanked?: 'verdict' | 'closing' | null;
 }
 
 export interface SeatStats { claimed: number; total: number; }

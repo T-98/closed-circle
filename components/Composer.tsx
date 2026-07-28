@@ -40,6 +40,9 @@ export default function Composer({ me, onPosted }: { me: Profile; onPosted: () =
       toast(mode === 'pledge' ? 'Pledged. The circle is watching the clock with you.' : 'Posted to the table.');
       setBody(''); setFile(null); setPreview(null); setDeadline(null); setMode('post');
       onPosted();
+    } catch (e) {
+      /* keep the draft; tell the truth about what went wrong */
+      toast.error(e instanceof Error ? e.message : 'Could not post. Try again.');
     } finally { setBusy(false); }
   }
 
