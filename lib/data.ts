@@ -115,7 +115,10 @@ export async function topRealness(): Promise<Profile[]> {
 
 /* ---------------- posts ---------------- */
 
-const POST_SELECT = '*, author:profiles(*), comments(count), post_reactions(kind, user_id), pledge_checks(user_id), pledge_verdicts(user_id, value)';
+/* NOTE the !author_id hint: posts↔profiles have several relationship paths
+   (direct FK + the reaction/check/verdict junction tables), so the embed
+   must name its column or PostgREST refuses to guess. */
+const POST_SELECT = '*, author:profiles!author_id(*), comments(count), post_reactions(kind, user_id), pledge_checks(user_id), pledge_verdicts(user_id, value)';
 
 function shapePost(row: any, myId: string | null): Post {
   const counts: Record<ReactionKind, number> = { respect: 0, real: 0, felt: 0, ship: 0 };
@@ -227,7 +230,7 @@ export async function setVerdict(postId: string, value: 1 | -1, prev: 1 | -1 | 0
 export async function getComments(postId: string): Promise<Comment[]> {
   if (DEMO_MODE) return demo.comments(postId);
   const { data } = await supabase()
-    .from('comments').select('*, author:profiles(*)')
+    .from('comments').select('*, author:profiles!author_id(*)')
     .eq('post_id', postId).order('created_at', { ascending: true });
   return (data || []) as unknown as Comment[];
 }
@@ -238,7 +241,7 @@ export async function addComment(postId: string, body: string, parentId: string 
   if (!user) throw new Error('not signed in');
   const { data, error } = await supabase()
     .from('comments').insert({ post_id: postId, author_id: user.id, body, parent_id: parentId })
-    .select('*, author:profiles(*)').single();
+    .select('*, author:profiles!author_id(*)').single();
   if (error) fail('adding your comment', error);
   return data as unknown as Comment;
 }
