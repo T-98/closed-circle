@@ -251,6 +251,53 @@ kbd {
 .principle h3 { font-size: 16.5px; font-weight: 600; color: var(--fg-strong); margin-bottom: 8px; letter-spacing: -0.01em; }
 .principle p { font-size: 14px; color: var(--fg-muted); }
 
+/* ---------- Landing: realness section ---------- */
+.realness-grid { display: grid; grid-template-columns: 1fr 1.05fr; gap: 56px; margin-top: 52px; align-items: start; }
+.realness-steps { list-style: none; display: grid; gap: 26px; }
+.realness-steps li { display: flex; gap: 18px; }
+.step-n {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--green);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  border-radius: 9px;
+  width: 38px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.realness-steps h3 { font-size: 16px; font-weight: 600; color: var(--fg-strong); letter-spacing: -0.01em; margin-bottom: 5px; }
+.realness-steps p { font-size: 14px; color: var(--fg-muted); line-height: 1.65; }
+.realness-steps p strong { color: var(--fg); }
+.pre-rev { color: var(--red) !important; font-family: var(--font-mono); font-size: 0.92em; }
+.realness-demo .post { margin-bottom: 14px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
+.realness-demo .post-foot { pointer-events: none; }
+.demo-outcomes { display: grid; gap: 8px; }
+.outcome {
+  display: flex; align-items: center; gap: 9px;
+  font-family: var(--font-mono); font-size: 11.5px;
+  border: 1px dashed var(--border); border-radius: var(--radius-sm);
+  padding: 9px 14px; color: var(--fg-muted);
+}
+.outcome svg { width: 13px; height: 13px; flex-shrink: 0; }
+.outcome b { font-weight: 500; }
+.outcome.good { color: var(--green); border-color: rgba(52, 211, 153, 0.3); }
+.outcome.bad { color: var(--red); border-color: rgba(248, 113, 113, 0.3); }
+.landing-cta {
+  margin-top: 56px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 44px;
+  text-align: center;
+  background: radial-gradient(ellipse 50% 80% at 50% 0%, rgba(52, 211, 153, 0.07), transparent 70%), var(--bg-card);
+}
+.landing-cta h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: var(--fg-strong); margin-bottom: 8px; }
+.landing-cta p { color: var(--fg-muted); font-size: 14.5px; margin-bottom: 24px; }
+@media (max-width: 900px) { .realness-grid { grid-template-columns: 1fr; gap: 40px; } }
+
 /* ---------- App shell ---------- */
 .app-main { max-width: var(--feed-w); margin: 0 auto; padding: 32px 20px 96px; }
 .page-note { font-family: var(--font-mono); font-size: 11.5px; color: var(--fg-faint); text-align: center; padding: 10px; border: 1px dashed var(--border); border-radius: var(--radius-sm); margin-bottom: 24px; }

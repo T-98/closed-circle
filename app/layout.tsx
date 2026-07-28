@@ -4,11 +4,11 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'Closed Circle — the founders’ table',
   description:
-    'An invite-only circle of 500 founders. No clout, no pitch decks, no highlight reels. The end-of-day table where you say how it actually went.',
+    'The invite-only accountability network for founders of every kind. Pledge in public, deliver proof, earn realness. 500 seats. No clout, no highlight reels — the real truths of being a founder.',
   icons: [{ rel: 'icon', url: '/assets/favicon.svg', type: 'image/svg+xml' }],
   openGraph: {
     title: 'Closed Circle — the founders’ table',
-    description: 'Invite-only. 500 seats. The under-the-sheets of being a founder, with people who get it.',
+    description: 'Say what you’ll do. Show that you did. Pledges, realness checks, and a realness score on every founder — invite-only, 500 seats.',
     type: 'website',
   },
 };
