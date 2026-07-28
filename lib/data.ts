@@ -121,7 +121,7 @@ export async function topRealness(): Promise<Profile[]> {
 const POST_SELECT = '*, author:profiles!author_id(*), comments(count), post_reactions(kind, user_id), pledge_checks(user_id), pledge_verdicts(user_id, value)';
 
 function shapePost(row: any, myId: string | null): Post {
-  const counts: Record<ReactionKind, number> = { respect: 0, real: 0, felt: 0, ship: 0 };
+  const counts: Record<ReactionKind, number> = { respect: 0, real: 0, felt: 0, ship: 0, cap: 0, cope: 0, cooked: 0 };
   const mine: ReactionKind[] = [];
   (row.post_reactions || []).forEach((r: any) => {
     counts[r.kind as ReactionKind]++;

@@ -64,7 +64,7 @@ function seedPosts(): StoredPost[] {
       verdicts: { 'u-sam': 1, 'u-dev': 1, 'u-mara': 1 } },
     { ...basePost, id: 'p3', authorId: 'u-jt', kind: 'pledge', created_at: ago(120), deadline: ago(24),
       body: 'PLEDGE: landing page and waitlist live by Sunday. For real this time.',
-      image_url: null, reactions: {}, checks: ['u-mara', 'u-dev', 'u-ana'], lapsed: true, drained: true },
+      image_url: null, reactions: { 'u-dev': ['cap'], 'u-sam': ['cooked'], 'u-mara': ['cope'] }, checks: ['u-mara', 'u-dev', 'u-ana'], lapsed: true, drained: true },
     { ...basePost, id: 'p4', authorId: 'u-sam', created_at: ago(26),
       body: 'Something I wish someone had told me before the exit: the loneliness doesn’t come from working alone. It comes from editing yourself in every room. Investors get the confident cut. Team gets the calm cut. Family gets the fine-I-promise cut. Find one room where you post the raw footage. That’s what this one is for.',
       image_url: null, reactions: { 'u-mara': ['felt', 'real'], 'u-dev': ['felt'], 'u-ana': ['respect', 'felt'] } },
@@ -122,7 +122,7 @@ function member(id: string, s: DemoState): Profile {
 }
 
 function toPost(p: StoredPost, s: DemoState): Post {
-  const counts: Record<ReactionKind, number> = { respect: 0, real: 0, felt: 0, ship: 0 };
+  const counts: Record<ReactionKind, number> = { respect: 0, real: 0, felt: 0, ship: 0, cap: 0, cope: 0, cooked: 0 };
   Object.values(p.reactions).forEach((ks) => ks.forEach((k) => { counts[k]++; }));
   const up = Object.values(p.verdicts).filter((v) => v === 1).length;
   const down = Object.values(p.verdicts).filter((v) => v === -1).length;

@@ -48,7 +48,7 @@ create index if not exists comments_post_idx on public.comments (post_id, create
 create table if not exists public.post_reactions (
   post_id uuid not null references public.posts (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
-  kind text not null check (kind in ('respect', 'real', 'felt', 'ship')),
+  kind text not null check (kind in ('respect', 'real', 'felt', 'ship', 'cap', 'cope', 'cooked')),
   created_at timestamptz not null default now(),
   primary key (post_id, user_id, kind)
 );

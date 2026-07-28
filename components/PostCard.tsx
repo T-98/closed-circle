@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { addComment, getComments, toggleReaction } from '@/lib/data';
-import { Comment, Post, REACTION_KINDS, REACTION_LABELS, ReactionKind, COMMENT_MAX, timeAgo } from '@/lib/types';
+import { Comment, Post, REACTION_HINTS, REACTION_KINDS, REACTION_LABELS, ReactionKind, COMMENT_MAX, timeAgo } from '@/lib/types';
 import { IconComment, IconRealness, ReactionIcon } from './Icon';
 import { Avatar, Lightbox, Tip } from './primitives';
 import PledgeBlock from './PledgeBlock';
@@ -88,7 +88,7 @@ export default function PostCard({ post, canInteract, meId = null, onChanged }: 
       <div className="post-foot">
         <div className="react-row" role="group" aria-label="Reactions">
           {REACTION_KINDS.map((k) => (
-            <Tip key={k} label={REACTION_LABELS[k]}>
+            <Tip key={k} label={REACTION_HINTS[k]}>
               <button className={`react-chip k-${k}${mine.includes(k) ? ' on' : ''}`}
                 onClick={() => void onReact(k)} aria-pressed={mine.includes(k)}
                 aria-label={REACTION_LABELS[k]}>

@@ -597,6 +597,9 @@ kbd {
 .react-chip.on.k-real { color: var(--amber); background: rgba(232, 180, 90, 0.09); border-color: rgba(232, 180, 90, 0.25); }
 .react-chip.on.k-felt { color: var(--red); background: rgba(248, 113, 113, 0.08); border-color: rgba(248, 113, 113, 0.22); }
 .react-chip.on.k-ship { color: var(--green); background: rgba(52, 211, 153, 0.09); border-color: rgba(52, 211, 153, 0.25); }
+.react-chip.on.k-cap { color: #c084fc; background: rgba(192, 132, 252, 0.09); border-color: rgba(192, 132, 252, 0.28); }
+.react-chip.on.k-cope { color: #f472b6; background: rgba(244, 114, 182, 0.08); border-color: rgba(244, 114, 182, 0.25); }
+.react-chip.on.k-cooked { color: #fb923c; background: rgba(251, 146, 60, 0.09); border-color: rgba(251, 146, 60, 0.28); }
 .comment-toggle {
   margin-left: auto;
   display: inline-flex; align-items: center; gap: 7px;

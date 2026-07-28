@@ -121,6 +121,32 @@ export function ReactionIcon({ kind, size = 15 }: { kind: ReactionKind; size?: n
           <line x1="5.5" y1="16" x2="14.5" y2="16" strokeOpacity="0.55" />
         </svg>
       );
+    /* the roast section —
+       cap: the hat itself           cope: the downward spiral
+       cooked: steam off the pan */
+    case 'cap':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+          <path d="M4 11.5 a6 6 0 0 1 12 0" />
+          <path d="M16 11.5 h2.5 l-1 2 h-13.5 Z" strokeOpacity="0.85" />
+          <line x1="10" y1="5.5" x2="10" y2="4" strokeOpacity="0.6" />
+        </svg>
+      );
+    case 'cope':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+          <path d="M10 10 m0 -0.5 a1.8 1.8 0 0 1 1.8 1.8 a3 3 0 0 1 -3 3 a4.6 4.6 0 0 1 -4.6 -4.6 a6.2 6.2 0 0 1 6.2 -6.2 a7 7 0 0 1 6.6 4.7" />
+        </svg>
+      );
+    case 'cooked':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+          <path d="M3.5 13 h10 a2 2 0 0 1 -2 2.6 h-6 a2 2 0 0 1 -2 -2.6 Z" />
+          <line x1="13.5" y1="13.6" x2="17" y2="12.6" strokeOpacity="0.85" />
+          <path d="M6.5 10.5 c-0.8 -1.4 0.8 -2 0 -3.4" strokeOpacity="0.6" />
+          <path d="M10.5 10.5 c-0.8 -1.4 0.8 -2 0 -3.4" strokeOpacity="0.6" />
+        </svg>
+      );
   }
 }
 

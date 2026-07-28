@@ -1,10 +1,24 @@
-export type ReactionKind = 'respect' | 'real' | 'felt' | 'ship';
-export const REACTION_KINDS: ReactionKind[] = ['respect', 'real', 'felt', 'ship'];
+/* Four for the heart, three for the roast. Friends don't only clap. */
+export type ReactionKind = 'respect' | 'real' | 'felt' | 'ship' | 'cap' | 'cope' | 'cooked';
+export const REACTION_KINDS: ReactionKind[] = ['respect', 'real', 'felt', 'ship', 'cap', 'cope', 'cooked'];
 export const REACTION_LABELS: Record<ReactionKind, string> = {
   respect: 'Respect',
   real: 'Real',
   felt: 'Felt this',
   ship: 'Ship it',
+  cap: 'Cap',
+  cope: 'Cope',
+  cooked: 'Cooked',
+};
+/** Tooltip copy — where the roast lives. */
+export const REACTION_HINTS: Record<ReactionKind, string> = {
+  respect: 'Respect',
+  real: 'Real',
+  felt: 'Felt this',
+  ship: 'Ship it',
+  cap: 'Cap — not buying it',
+  cope: 'Cope — and you know it',
+  cooked: 'Cooked — pack it up, founder',
 };
 
 export type PostKind = 'post' | 'pledge';
