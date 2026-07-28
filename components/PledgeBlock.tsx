@@ -149,8 +149,9 @@ export default function PledgeBlock({ post, meId, onChanged }: { post: Post; meI
         </div>
       )}
 
-      {/* member: realness check while open */}
-      {status === 'open' && !isAuthor && meId && (
+      {/* member: realness check — while the clock runs AND after receipts land.
+          Checking a delivered pledge says: I'm holding this proof to account. */}
+      {(status === 'open' || status === 'delivered') && !isAuthor && meId && (
         <div className="proof proof-form">
           <button className={`react-chip${checked ? ' on' : ''}`} onClick={() => void onCheck()} disabled={checked} aria-pressed={checked}>
             <IconRealness /> {checked ? 'You’re checking this one' : 'Realness check — show us'}
