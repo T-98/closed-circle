@@ -172,6 +172,11 @@ export const demo = {
     const s = load(); settle(s);
     return [...s.posts].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((p) => toPost(p, s));
   },
+  post(id: string): Post | null {
+    const s = load(); settle(s);
+    const p = s.posts.find((x) => x.id === id);
+    return p ? toPost(p, s) : null;
+  },
   postsByAuthor(handle: string): Post[] {
     const prof = this.profileByHandle(handle);
     if (!prof) return [];

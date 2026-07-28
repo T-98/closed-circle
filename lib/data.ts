@@ -157,6 +157,16 @@ export async function getFeed(): Promise<Post[]> {
   return rankFeed((data || []).map((r) => shapePost(r, myId)), myId);
 }
 
+/** One post by id — the permalink behind notifications. */
+export async function getPost(id: string): Promise<Post | null> {
+  if (DEMO_MODE) return demo.post(id);
+  const user = await getUser();
+  const { data, error } = await supabase()
+    .from('posts').select(POST_SELECT).eq('id', id).maybeSingle();
+  if (error) fail('loading the post', error);
+  return data ? shapePost(data, user?.id ?? null) : null;
+}
+
 export async function postsByAuthor(handle: string): Promise<Post[]> {
   if (DEMO_MODE) return demo.postsByAuthor(handle);
   const prof = await profileByHandle(handle);

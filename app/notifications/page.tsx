@@ -57,7 +57,7 @@ export default function NotificationsPage() {
           )}
 
           {notifs?.map((n) => (
-            <Link key={n.id} href={`/u/${n.actor.handle}`} className={`notif-row${n.seen ? '' : ' unseen'}`}>
+            <Link key={n.id} href={n.post_id ? `/p/${n.post_id}` : `/u/${n.actor.handle}`} className={`notif-row${n.seen ? '' : ' unseen'}`}>
               <Avatar src={n.actor.avatar_url} name={n.actor.name} size={36} ring={(n.actor.realness ?? 0) >= 20} />
               <div className="notif-main">
                 <div className="notif-text">{notifText(n)}</div>

@@ -31,11 +31,11 @@ function ReactorsPanel({ postId }: { postId: string }) {
   );
 }
 
-export default function PostCard({ post, canInteract, meId = null, onChanged }: { post: Post; canInteract: boolean; meId?: string | null; onChanged?: () => void }) {
+export default function PostCard({ post, canInteract, meId = null, onChanged, openThreadInitially = false }: { post: Post; canInteract: boolean; meId?: string | null; onChanged?: () => void; openThreadInitially?: boolean }) {
   const [reactions, setReactions] = useState(post.reactions);
   const [mine, setMine] = useState<ReactionKind[]>(post.myReactions);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [openThread, setOpenThread] = useState(false);
+  const [openThread, setOpenThread] = useState(openThreadInitially);
   const [comments, setComments] = useState<Comment[] | null>(null);
   const [count, setCount] = useState(post.commentCount);
   const [draft, setDraft] = useState('');
@@ -54,6 +54,14 @@ export default function PostCard({ post, canInteract, meId = null, onChanged }: 
     setOpenThread((o) => !o);
     if (!comments) setComments(await getComments(post.id));
   }
+
+  /* permalink pages land with the thread already open */
+  useEffect(() => {
+    if (openThreadInitially && comments === null) {
+      void getComments(post.id).then(setComments);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function submitComment() {
     const body = draft.trim();
