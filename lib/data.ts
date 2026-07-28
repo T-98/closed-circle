@@ -360,13 +360,16 @@ export async function getReactors(postId: string): Promise<Reactor[]> {
   return [...by.values()];
 }
 
-export async function toggleReaction(postId: string, kind: ReactionKind, on: boolean): Promise<void> {
-  if (DEMO_MODE) { demo.toggleReaction(postId, kind); return; }
+/** One reaction per member per post. Same kind again = remove; new kind = swap. */
+export async function setReaction(postId: string, kind: ReactionKind, prev: ReactionKind | null): Promise<void> {
+  if (DEMO_MODE) { demo.setReaction(postId, kind); return; }
   const user = await getUser();
   if (!user) throw new Error('not signed in');
-  if (on) {
-    await supabase().from('post_reactions').insert({ post_id: postId, user_id: user.id, kind });
-  } else {
-    await supabase().from('post_reactions').delete().match({ post_id: postId, user_id: user.id, kind });
+  if (prev) {
+    await supabase().from('post_reactions').delete().match({ post_id: postId, user_id: user.id });
+  }
+  if (prev !== kind) {
+    const { error } = await supabase().from('post_reactions').insert({ post_id: postId, user_id: user.id, kind });
+    if (error) fail('reacting', error);
   }
 }

@@ -56,10 +56,10 @@ function seedPosts(): StoredPost[] {
       checks: ['u-dev', 'u-ana'], verdicts: {} },
     { ...basePost, id: 'p1', authorId: 'u-dev', created_at: ago(2),
       body: 'Real talk: I told everyone we crossed $10k MRR last month. What I didn’t say is that churn ate half of it back in three weeks. Rebuilding the onboarding flow before I spend another dollar on acquisition. If you’ve fixed early churn without burning the roadmap, I want to hear how.',
-      image_url: null, reactions: { 'u-mara': ['real', 'respect'], 'u-ana': ['real'], 'u-sam': ['respect'] } },
+      image_url: null, reactions: { 'u-mara': ['real'], 'u-ana': ['real'], 'u-sam': ['respect'] } },
     { ...basePost, id: 'p2', authorId: 'u-ana', kind: 'pledge', created_at: ago(80), deadline: ago(10),
       body: 'PLEDGE: FDA pre-sub letter out the door by Friday. Holding myself to it here.',
-      image_url: null, reactions: { 'u-sam': ['ship', 'respect'], 'u-dev': ['respect'] },
+      image_url: null, reactions: { 'u-sam': ['ship'], 'u-dev': ['respect'] },
       checks: ['u-sam'], proof_body: 'Sent Tuesday, three days early. Confirmation attached; the circle works.', proof_image_url: '/assets/default-cover.svg', proof_at: ago(58),
       verdicts: { 'u-sam': 1, 'u-dev': 1, 'u-mara': 1 } },
     { ...basePost, id: 'p3', authorId: 'u-jt', kind: 'pledge', created_at: ago(120), deadline: ago(24),
@@ -67,7 +67,7 @@ function seedPosts(): StoredPost[] {
       image_url: null, reactions: { 'u-dev': ['cap'], 'u-sam': ['cooked'], 'u-mara': ['cope'] }, checks: ['u-mara', 'u-dev', 'u-ana'], lapsed: true, drained: true },
     { ...basePost, id: 'p4', authorId: 'u-sam', created_at: ago(26),
       body: 'Something I wish someone had told me before the exit: the loneliness doesn’t come from working alone. It comes from editing yourself in every room. Investors get the confident cut. Team gets the calm cut. Family gets the fine-I-promise cut. Find one room where you post the raw footage. That’s what this one is for.',
-      image_url: null, reactions: { 'u-mara': ['felt', 'real'], 'u-dev': ['felt'], 'u-ana': ['respect', 'felt'] } },
+      image_url: null, reactions: { 'u-mara': ['felt'], 'u-dev': ['felt'], 'u-ana': ['felt'] } },
   ];
 }
 
@@ -213,12 +213,13 @@ export const demo = {
       .filter(([, kinds]) => kinds.length > 0)
       .map(([uid, kinds]) => ({ profile: member(uid, s), kinds: kinds as ReactionKind[] }));
   },
-  toggleReaction(postId: string, kind: ReactionKind): void {
+  setReaction(postId: string, kind: ReactionKind): void {
     const s = load();
     const p = s.posts.find((x) => x.id === postId);
     if (!p) return;
     const mine = p.reactions['u-me'] || [];
-    p.reactions['u-me'] = mine.includes(kind) ? mine.filter((k) => k !== kind) : [...mine, kind];
+    /* one reaction per post: same kind removes, new kind replaces */
+    p.reactions['u-me'] = mine.includes(kind) ? [] : [kind];
     save(s);
   },
   myChecks(): { byMe: CheckEntry[]; onMe: CheckEntry[] } {

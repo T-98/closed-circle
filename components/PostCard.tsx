@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { addComment, getComments, getReactors, toggleReaction } from '@/lib/data';
+import { addComment, getComments, getReactors, setReaction } from '@/lib/data';
 import { Comment, Post, REACTION_HINTS, REACTION_KINDS, REACTION_LABELS, ReactionKind, Reactor, COMMENT_MAX, timeAgo } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { IconComment, IconReact, IconRealness, ReactionIcon } from './Icon';
@@ -33,7 +33,8 @@ function ReactorsPanel({ postId }: { postId: string }) {
 
 export default function PostCard({ post, canInteract, meId = null, onChanged, openThreadInitially = false }: { post: Post; canInteract: boolean; meId?: string | null; onChanged?: () => void; openThreadInitially?: boolean }) {
   const [reactions, setReactions] = useState(post.reactions);
-  const [mine, setMine] = useState<ReactionKind[]>(post.myReactions);
+  /* one reaction per member per post — no engagement farming */
+  const [mine, setMine] = useState<ReactionKind | null>(post.myReactions[0] ?? null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [openThread, setOpenThread] = useState(openThreadInitially);
   const [comments, setComments] = useState<Comment[] | null>(null);
@@ -44,10 +45,22 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
 
   async function onReact(kind: ReactionKind) {
     if (!canInteract) return;
-    const on = !mine.includes(kind);
-    setMine((m) => (on ? [...m, kind] : m.filter((k) => k !== kind)));
-    setReactions((r) => ({ ...r, [kind]: Math.max(0, r[kind] + (on ? 1 : -1)) }));
-    try { await toggleReaction(post.id, kind, on); } catch { /* optimistic */ }
+    const prev = mine;
+    const next = prev === kind ? null : kind;      // same again = remove, new = swap
+    setMine(next);
+    setReactions((r) => {
+      const out = { ...r };
+      if (prev) out[prev] = Math.max(0, out[prev] - 1);
+      if (next) out[next] = out[next] + 1;
+      return out;
+    });
+    try {
+      await setReaction(post.id, kind, prev);
+    } catch (e) {
+      setMine(prev);
+      setReactions(post.reactions);
+      toast.error(e instanceof Error ? e.message : 'Reaction did not land.');
+    }
   }
 
   async function openComments() {
@@ -140,18 +153,18 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
         {canInteract && (
           <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
             <PopoverTrigger asChild>
-              <button className={`react-launcher${mine.length > 0 ? ' on' : ''}`} aria-label="React to this post">
-                {mine.length > 0 ? <ReactionIcon kind={mine[mine.length - 1]} /> : <IconReact />}
-                {mine.length > 0 ? REACTION_LABELS[mine[mine.length - 1]] : 'React'}
+              <button className={`react-launcher${mine ? ' on' : ''}`} aria-label="React to this post">
+                {mine ? <ReactionIcon kind={mine} /> : <IconReact />}
+                {mine ? REACTION_LABELS[mine] : 'React'}
               </button>
             </PopoverTrigger>
             <PopoverContent side="top" align="start" collisionPadding={12} className="w-auto p-0">
               <div className="rxn-picker" role="group" aria-label="Pick a reaction">
                 {REACTION_KINDS.map((k) => (
                   <button key={k} title={REACTION_HINTS[k]}
-                    className={`rxn-opt k-${k}${mine.includes(k) ? ' on' : ''}`}
+                    className={`rxn-opt k-${k}${mine === k ? ' on' : ''}`}
                     onClick={() => { void onReact(k); setPickerOpen(false); }}
-                    aria-pressed={mine.includes(k)}>
+                    aria-pressed={mine === k}>
                     <ReactionIcon kind={k} size={18} />
                     <span>{REACTION_LABELS[k]}</span>
                   </button>

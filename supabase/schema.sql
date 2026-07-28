@@ -50,7 +50,7 @@ create table if not exists public.post_reactions (
   user_id uuid not null references public.profiles (id) on delete cascade,
   kind text not null check (kind in ('respect', 'real', 'felt', 'ship', 'cap', 'cope', 'cooked')),
   created_at timestamptz not null default now(),
-  primary key (post_id, user_id, kind)
+  primary key (post_id, user_id)   -- ONE reaction per member per post
 );
 
 -- ---------- seat claim (the whole invite model in one RPC) ----------
