@@ -73,6 +73,9 @@ export interface Post {
   whyRanked?: 'verdict' | 'closing' | null;
 }
 
+/** One member's reactions to one post — for the who-reacted panel. */
+export interface Reactor { profile: Profile; kinds: ReactionKind[] }
+
 /* ---------- realness checks center ---------- */
 export interface CheckPledge {
   id: string;

@@ -1,6 +1,6 @@
 'use client';
 /* Demo mode: the full experience with seeded data, no backend. */
-import { CheckEntry, Comment, LAPSE_PENALTY, Notification, Post, Profile, ReactionKind, SeatStats, pledgeStatus } from './types';
+import { CheckEntry, Comment, LAPSE_PENALTY, Notification, Post, Profile, ReactionKind, Reactor, SeatStats, pledgeStatus } from './types';
 
 const LS_KEY = 'closed-circle-demo-v2';
 
@@ -199,6 +199,14 @@ export const demo = {
     const c: StoredComment = { id: 'c' + Date.now(), post_id: postId, parent_id: parentId, authorId: 'u-me', body, created_at: new Date().toISOString() };
     s.comments.push(c); save(s);
     return { id: c.id, post_id: c.post_id, parent_id: c.parent_id, body: c.body, created_at: c.created_at, author: member('u-me', s) };
+  },
+  reactors(postId: string): Reactor[] {
+    const s = load();
+    const p = s.posts.find((x) => x.id === postId);
+    if (!p) return [];
+    return Object.entries(p.reactions)
+      .filter(([, kinds]) => kinds.length > 0)
+      .map(([uid, kinds]) => ({ profile: member(uid, s), kinds: kinds as ReactionKind[] }));
   },
   toggleReaction(postId: string, kind: ReactionKind): void {
     const s = load();

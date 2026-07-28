@@ -58,6 +58,17 @@ export function IconX({ size = 14 }: { size?: number }) {
   );
 }
 
+export function IconReact({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+      <circle cx="10" cy="10" r="7.2" />
+      <line x1="7.2" y1="8" x2="7.2" y2="8.8" />
+      <line x1="12.8" y1="8" x2="12.8" y2="8.8" />
+      <path d="M6.8 12 a3.6 3.6 0 0 0 6.4 0" strokeOpacity="0.75" />
+    </svg>
+  );
+}
+
 export function IconBell({ size = 16 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" {...P}>

@@ -1,16 +1,40 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { addComment, getComments, toggleReaction } from '@/lib/data';
-import { Comment, Post, REACTION_HINTS, REACTION_KINDS, REACTION_LABELS, ReactionKind, COMMENT_MAX, timeAgo } from '@/lib/types';
-import { IconComment, IconRealness, ReactionIcon } from './Icon';
-import { Avatar, Lightbox, Tip } from './primitives';
+import { addComment, getComments, getReactors, toggleReaction } from '@/lib/data';
+import { Comment, Post, REACTION_HINTS, REACTION_KINDS, REACTION_LABELS, ReactionKind, Reactor, COMMENT_MAX, timeAgo } from '@/lib/types';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { IconComment, IconReact, IconRealness, ReactionIcon } from './Icon';
+import { Avatar, Lightbox, Pop, Tip } from './primitives';
 import PledgeBlock from './PledgeBlock';
+
+/* ---- the who-reacted panel (facebook style) ---- */
+function ReactorsPanel({ postId }: { postId: string }) {
+  const [rows, setRows] = useState<Reactor[] | null>(null);
+  useEffect(() => { void getReactors(postId).then(setRows); }, [postId]);
+  return (
+    <div className="rxn-panel">
+      <div className="rxn-panel-head">reactions</div>
+      {rows === null && <div className="skel-line" style={{ margin: '8px 10px' }} />}
+      {rows?.length === 0 && <div className="rxn-empty">Nobody yet.</div>}
+      {rows?.map((r) => (
+        <Link key={r.profile.id} href={`/u/${r.profile.handle}`} className="rxn-row">
+          <Avatar src={r.profile.avatar_url} name={r.profile.name} size={28} />
+          <b>{r.profile.name}</b>
+          <span className="rxn-row-kinds">
+            {r.kinds.map((k) => <i key={k} className={`rxn-glyph k-${k}`} title={REACTION_LABELS[k]}><ReactionIcon kind={k} size={12} /></i>)}
+          </span>
+        </Link>
+      ))}
+    </div>
+  );
+}
 
 export default function PostCard({ post, canInteract, meId = null, onChanged }: { post: Post; canInteract: boolean; meId?: string | null; onChanged?: () => void }) {
   const [reactions, setReactions] = useState(post.reactions);
   const [mine, setMine] = useState<ReactionKind[]>(post.myReactions);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [openThread, setOpenThread] = useState(false);
   const [comments, setComments] = useState<Comment[] | null>(null);
   const [count, setCount] = useState(post.commentCount);
@@ -46,6 +70,10 @@ export default function PostCard({ post, canInteract, meId = null, onChanged }: 
 
   const roots = (comments || []).filter((c) => !c.parent_id);
   const childrenOf = (id: string) => (comments || []).filter((c) => c.parent_id === id);
+
+  /* the summary cluster: unique glyphs present, busiest first */
+  const total = REACTION_KINDS.reduce((a, k) => a + reactions[k], 0);
+  const present = REACTION_KINDS.filter((k) => reactions[k] > 0).sort((a, b) => reactions[b] - reactions[a]);
 
   return (
     <article className="post">
@@ -86,18 +114,44 @@ export default function PostCard({ post, canInteract, meId = null, onChanged }: 
       )}
 
       <div className="post-foot">
-        <div className="react-row" role="group" aria-label="Reactions">
-          {REACTION_KINDS.map((k) => (
-            <Tip key={k} label={REACTION_HINTS[k]}>
-              <button className={`react-chip k-${k}${mine.includes(k) ? ' on' : ''}`}
-                onClick={() => void onReact(k)} aria-pressed={mine.includes(k)}
-                aria-label={REACTION_LABELS[k]}>
-                <ReactionIcon kind={k} />
-                {reactions[k] > 0 && <span className="rc-n">{reactions[k]}</span>}
+        {/* glyph summary — click to see who, with what */}
+        {total > 0 && (
+          <Pop align="start" trigger={
+            <button className="rxn-summary" aria-label="See who reacted">
+              <span className="rxn-cluster">
+                {present.map((k) => <i key={k} className={`rxn-glyph k-${k}`}><ReactionIcon kind={k} size={12} /></i>)}
+              </span>
+              <b>{total}</b>
+            </button>
+          }>
+            <ReactorsPanel postId={post.id} />
+          </Pop>
+        )}
+
+        {/* one button, seven feelings */}
+        {canInteract && (
+          <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+            <PopoverTrigger asChild>
+              <button className={`react-launcher${mine.length > 0 ? ' on' : ''}`} aria-label="React to this post">
+                {mine.length > 0 ? <ReactionIcon kind={mine[mine.length - 1]} /> : <IconReact />}
+                {mine.length > 0 ? REACTION_LABELS[mine[mine.length - 1]] : 'React'}
               </button>
-            </Tip>
-          ))}
-        </div>
+            </PopoverTrigger>
+            <PopoverContent side="top" align="start" collisionPadding={12} className="w-auto p-0">
+              <div className="rxn-picker" role="group" aria-label="Pick a reaction">
+                {REACTION_KINDS.map((k) => (
+                  <button key={k} title={REACTION_HINTS[k]}
+                    className={`rxn-opt k-${k}${mine.includes(k) ? ' on' : ''}`}
+                    onClick={() => { void onReact(k); setPickerOpen(false); }}
+                    aria-pressed={mine.includes(k)}>
+                    <ReactionIcon kind={k} size={18} />
+                    <span>{REACTION_LABELS[k]}</span>
+                  </button>
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
+        )}
         <button className="comment-toggle" onClick={() => void openComments()} aria-expanded={openThread}>
           <IconComment />
           {count > 0 ? `${count} ${count === 1 ? 'comment' : 'comments'}` : 'Comment'}

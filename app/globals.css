@@ -1041,6 +1041,81 @@ kbd {
   .sec-label, .sec-empty { padding-left: 14px; padding-right: 14px; }
 }
 
+
+/* ============================================================
+   Facebook-style reactions: one launcher, a labeled picker,
+   a glyph summary, and the who-reacted panel.
+   ============================================================ */
+.rxn-summary {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 30px; padding: 0 10px 0 6px; border-radius: 999px;
+  background: none; border: 1px solid transparent; cursor: pointer;
+  color: var(--fg-faint); font-family: var(--font-mono); font-size: 11.5px;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.rxn-summary:hover { background: rgba(255, 255, 255, 0.05); color: var(--fg); }
+.rxn-summary b { font-weight: 500; }
+.rxn-cluster { display: inline-flex; }
+.rxn-cluster .rxn-glyph { margin-left: -6px; }
+.rxn-cluster .rxn-glyph:first-child { margin-left: 0; }
+.rxn-glyph {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 21px; height: 21px; border-radius: 50%;
+  background: #141414; border: 1px solid var(--border-strong);
+}
+.rxn-glyph.k-respect { color: var(--blue); }
+.rxn-glyph.k-real { color: var(--amber); }
+.rxn-glyph.k-felt { color: var(--red); }
+.rxn-glyph.k-ship { color: var(--green); }
+.rxn-glyph.k-cap { color: #c084fc; }
+.rxn-glyph.k-cope { color: #f472b6; }
+.rxn-glyph.k-cooked { color: #fb923c; }
+
+.react-launcher {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 30px; padding: 0 11px; border-radius: 8px;
+  background: none; border: 1px solid transparent; cursor: pointer;
+  color: var(--fg-faint); font-family: var(--font-mono); font-size: 11.5px;
+  transition: color 0.12s ease, background 0.12s ease;
+}
+.react-launcher:hover { color: var(--fg); background: rgba(255, 255, 255, 0.05); }
+.react-launcher.on { color: var(--fg); }
+.react-launcher svg { width: 15px; height: 15px; }
+
+.rxn-picker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 10px; }
+.rxn-opt {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 10px 8px 8px; border-radius: 10px; min-width: 66px;
+  background: none; border: 1px solid transparent; cursor: pointer;
+  color: var(--fg-muted); font-family: var(--font-mono); font-size: 9.5px;
+  letter-spacing: 0.05em; text-transform: uppercase;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.rxn-opt:hover { background: rgba(255, 255, 255, 0.06); color: var(--fg); }
+.rxn-opt.on.k-respect { color: var(--blue); border-color: rgba(82, 168, 255, 0.3); background: rgba(82, 168, 255, 0.08); }
+.rxn-opt.on.k-real { color: var(--amber); border-color: rgba(232, 180, 90, 0.3); background: rgba(232, 180, 90, 0.08); }
+.rxn-opt.on.k-felt { color: var(--red); border-color: rgba(248, 113, 113, 0.28); background: rgba(248, 113, 113, 0.07); }
+.rxn-opt.on.k-ship { color: var(--green); border-color: rgba(52, 211, 153, 0.3); background: rgba(52, 211, 153, 0.08); }
+.rxn-opt.on.k-cap { color: #c084fc; border-color: rgba(192, 132, 252, 0.3); background: rgba(192, 132, 252, 0.08); }
+.rxn-opt.on.k-cope { color: #f472b6; border-color: rgba(244, 114, 182, 0.28); background: rgba(244, 114, 182, 0.07); }
+.rxn-opt.on.k-cooked { color: #fb923c; border-color: rgba(251, 146, 60, 0.3); background: rgba(251, 146, 60, 0.08); }
+
+.rxn-panel { min-width: 250px; max-width: 300px; max-height: 320px; overflow-y: auto; }
+.rxn-panel-head {
+  font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.09em; text-transform: uppercase;
+  color: var(--fg-faint); padding: 4px 8px 10px;
+}
+.rxn-empty { font-size: 12.5px; color: var(--fg-faint); padding: 4px 8px 8px; }
+.rxn-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 8px; border-radius: 9px; transition: background 0.12s ease;
+}
+.rxn-row:hover { background: rgba(255, 255, 255, 0.05); }
+.rxn-row b { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; color: var(--fg-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rxn-row-kinds { display: inline-flex; }
+.rxn-row-kinds .rxn-glyph { margin-left: -5px; }
+.rxn-row-kinds .rxn-glyph:first-child { margin-left: 0; }
+
 /* ============================================================
    Mobile — every phone, Safari and Chrome.
    Full-bleed feed, safe-area aware chrome, 16px inputs so iOS
@@ -1074,6 +1149,8 @@ body { -webkit-tap-highlight-color: transparent; }
   .post-foot { padding: 10px 8px 10px; flex-wrap: wrap; row-gap: 6px; }
   .react-chip { min-height: 36px; padding: 6px 11px; }
   .comment-toggle { height: 36px; }
+  .rxn-summary, .react-launcher { height: 36px; }
+  .rxn-opt { min-width: 60px; }
   .pledge-strip { margin: 12px 14px 0; flex-wrap: wrap; row-gap: 3px; }
   .pledge-strip .ps-checks { margin-left: auto; }
   .proof { margin: 12px 14px 0; padding: 13px 14px; }

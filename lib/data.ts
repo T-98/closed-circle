@@ -4,7 +4,7 @@
 import { DEMO_MODE, supabase } from './supabase/client';
 import { demo } from './demo';
 import { rankFeed } from './rank';
-import { CheckEntry, Comment, Notification, Post, Profile, ReactionKind, SeatStats } from './types';
+import { CheckEntry, Comment, Notification, Post, Profile, ReactionKind, Reactor, SeatStats } from './types';
 
 export { DEMO_MODE };
 
@@ -331,6 +331,23 @@ export async function addComment(postId: string, body: string, parentId: string 
     .select('*, author:profiles!author_id(*)').single();
   if (error) fail('adding your comment', error);
   return data as unknown as Comment;
+}
+
+/** Who reacted, with what — the panel behind the glyph summary. */
+export async function getReactors(postId: string): Promise<Reactor[]> {
+  if (DEMO_MODE) return demo.reactors(postId);
+  const { data, error } = await supabase()
+    .from('post_reactions')
+    .select('kind, reactor:profiles!user_id(*)')
+    .eq('post_id', postId);
+  if (error) fail('loading reactions', error);
+  const by = new Map<string, Reactor>();
+  (data || []).forEach((r: any) => {
+    const p = r.reactor as Profile;
+    if (!by.has(p.id)) by.set(p.id, { profile: p, kinds: [] });
+    by.get(p.id)!.kinds.push(r.kind as ReactionKind);
+  });
+  return [...by.values()];
 }
 
 export async function toggleReaction(postId: string, kind: ReactionKind, on: boolean): Promise<void> {
