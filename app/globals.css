@@ -1070,6 +1070,8 @@ kbd {
   font-weight: 600; color: var(--fg-strong); margin-bottom: 24px;
 }
 .hero h1 .dim { color: #4a4a52; }
+/* the punchline's punchline — the app's own red, at hero scale */
+.hero h1 .minus { color: #b8474a; font-weight: 600; }
 .hero .sub { max-width: 520px; font-size: 17px; line-height: 1.65; color: var(--fg-muted); margin-bottom: 32px; }
 .hero .sub strong { color: var(--fg); font-weight: 500; }
 .hero-ctas { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

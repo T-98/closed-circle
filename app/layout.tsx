@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   icons: [{ rel: 'icon', url: '/assets/favicon.svg', type: 'image/svg+xml' }],
   openGraph: {
     title: 'Closed Circle — the founders’ table',
-    description: 'Say what you’ll do. Show that you did. Pledges, realness checks, and a realness score on every founder — invite-only, 500 seats.',
+    description: 'Say what you’ll do. Show that you did. Or take the −5. Pledges, realness checks, and a realness score on every founder — invite-only, 500 seats.',
     type: 'website',
   },
 };
