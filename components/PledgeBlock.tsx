@@ -131,8 +131,12 @@ export default function PledgeBlock({ post, meId, onChanged, onScoreEvent }: {
       {/* ---------- the receipts (the trophy) ---------- */}
       {status === 'delivered' && (
         <div className="proof">
-          {verdict === 1 && (
-            <span className="proof-stamp" style={justStamped ? undefined : { animation: 'none' }}>judged real</span>
+          {/* the stamp is the circle's ruling, not just your vote */}
+          {up + down > 0 && (
+            <span className={`proof-stamp${up >= down ? '' : ' neg'}`}
+              style={justStamped ? undefined : { animation: 'none' }}>
+              judged {up >= down ? 'real' : 'not it'}
+            </span>
           )}
           <div className="proof-top">
             <span className="proof-label"><IconRealness size={14} /> the receipts</span>

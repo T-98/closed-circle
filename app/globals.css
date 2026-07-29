@@ -530,21 +530,29 @@ kbd {
 .pledge-strip .ps-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255, 255, 255, 0.05); }
 .pledge-strip .ps-bar i { display: block; height: 100%; }
 
-.pledge-strip.s-open { color: var(--amber); border-color: rgba(232, 180, 90, 0.18); background: linear-gradient(180deg, rgba(232, 180, 90, 0.06), transparent); }
+/* neutral surface; the state lives in the dot, the keyword, and the bar */
+.pledge-strip { border-color: var(--border); background: linear-gradient(180deg, rgba(255, 255, 255, 0.015), transparent); color: var(--fg-muted); }
+.pledge-strip .ps-dot { background: var(--state); }
+.pledge-strip .ps-kind { color: var(--state); }
+.pledge-strip.s-open { --state: var(--amber); }
+.pledge-strip.s-open .ps-time { color: var(--amber); }
 .pledge-strip.s-open .ps-dot { animation: cc-clock 1.8s ease-in-out infinite; }
 .pledge-strip.s-open.urgent .ps-dot { animation-duration: 1.1s; }
-.pledge-strip.s-open .ps-bar i { background: linear-gradient(90deg, rgba(232, 180, 90, 0.33), var(--amber)); }
-.pledge-strip.s-delivered { color: var(--green); border-color: rgba(52, 211, 153, 0.18); background: linear-gradient(180deg, rgba(52, 211, 153, 0.06), transparent); }
-.pledge-strip.s-delivered .ps-bar i { background: linear-gradient(90deg, rgba(52, 211, 153, 0.33), var(--green)); width: 100% !important; }
-.pledge-strip.s-lapsed { color: var(--red); border-color: rgba(248, 113, 113, 0.18); background: linear-gradient(180deg, rgba(248, 113, 113, 0.06), transparent); }
-.pledge-strip.s-lapsed .ps-bar i { background: linear-gradient(90deg, rgba(248, 113, 113, 0.33), var(--red)); width: 100% !important; }
+.pledge-strip.s-open .ps-bar i { background: linear-gradient(90deg, rgba(232, 180, 90, 0.25), rgba(232, 180, 90, 0.75)); }
+.pledge-strip.s-delivered { --state: var(--green); }
+.pledge-strip.s-delivered .ps-time { color: var(--fg-muted); }
+.pledge-strip.s-delivered .ps-bar i { background: rgba(52, 211, 153, 0.4); width: 100% !important; }
+.pledge-strip.s-lapsed { --state: var(--red); }
+.pledge-strip.s-lapsed .ps-time { color: var(--fg-muted); }
+.pledge-strip.s-lapsed .ps-time b, .pledge-strip.s-lapsed .ps-minus { color: var(--red); }
+.pledge-strip.s-lapsed .ps-bar i { background: rgba(248, 113, 113, 0.35); width: 100% !important; }
 
 /* ---------- the lapse block ---------- */
 .lapse-block {
   display: flex; align-items: center; gap: 16px;
   margin: 12px 0 0; padding: 14px 18px;
-  border: 1px solid var(--red-line); border-radius: var(--radius);
-  background: linear-gradient(180deg, rgba(248, 113, 113, 0.05), rgba(248, 113, 113, 0.01));
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.018), rgba(255, 255, 255, 0.003));
 }
 .lapse-num { font-family: var(--font-mono); font-size: 26px; font-weight: 300; color: var(--red); flex: none; }
 .lapse-copy { display: flex; flex-direction: column; gap: 2px; }
@@ -555,12 +563,13 @@ kbd {
 .proof {
   position: relative; overflow: hidden;
   margin: 12px 0 0; padding: 15px 17px;
-  border: 1px solid var(--green-line); border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, rgba(52, 211, 153, 0.055), rgba(52, 211, 153, 0.012));
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.022), rgba(255, 255, 255, 0.004));
+  box-shadow: var(--elev-1);
 }
 .proof::before {
   content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.6), transparent);
+  background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.35), transparent);
 }
 .proof-form { border-color: var(--border-strong); background: linear-gradient(180deg, var(--bg-card), var(--bg-card-end)); }
 .proof-form::before { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent); }
@@ -611,6 +620,10 @@ kbd {
   transform: rotate(-2deg);
   animation: cc-stamp var(--dur-stamp) var(--ease) both;
 }
+.proof-stamp.neg { border-color: var(--red); color: var(--red); }
+/* the stamp owns the top-right corner; the delivery note yields */
+.proof-stamp ~ .proof-top { padding-right: 118px; }
+.proof-stamp ~ .proof-top .proof-when { margin-left: auto; }
 
 .proof textarea {
   width: 100%; min-height: 74px; resize: vertical;
@@ -863,20 +876,20 @@ kbd {
 
 .trophy {
   position: relative; overflow: hidden;
-  border: 1px solid var(--green-line); border-radius: var(--radius-2xl);
-  background: linear-gradient(180deg, rgba(52, 211, 153, 0.045), rgba(52, 211, 153, 0.008) 55%);
-  padding: 22px 24px 18px; box-shadow: var(--elev-1);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-2xl);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.004) 55%);
+  padding: 22px 24px 18px; box-shadow: var(--elev-2);
 }
 .trophy::before {
   content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.6), transparent);
+  background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.4), transparent);
 }
 .trophy .post { border-bottom: none; padding: 0; animation: none; }
 .trophy .post:hover { background: none; }
 .trophy-banner {
   margin: 14px 0 0; padding: 12px 16px;
-  border: 1px solid rgba(52, 211, 153, 0.28); border-radius: var(--radius);
-  background: rgba(52, 211, 153, 0.04);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.015);
 }
 .trophy-banner .tb-kicker {
   font-family: var(--font-mono); font-size: var(--mono-xs); letter-spacing: var(--mono-sm-track);
