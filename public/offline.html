@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#000000" />
+<title>Closed Circle — no signal</title>
+<style>
+  :root { color-scheme: dark; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100dvh; background: #000; color: rgba(255,255,255,.92);
+    font-family: ui-monospace, "Geist Mono", SFMono-Regular, Menlo, monospace;
+    display: grid; place-items: center; padding: 28px;
+    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+  .card {
+    width: 100%; max-width: 380px; border: 1px solid rgba(255,255,255,.08);
+    border-radius: 14px; background: #050505; padding: 26px 22px;
+  }
+  .lbl {
+    font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
+    color: rgba(255,255,255,.38); display: flex; align-items: center; gap: 8px;
+  }
+  .dot { width: 5px; height: 5px; border-radius: 50%; background: #f87171; }
+  h1 { font-size: 17px; font-weight: 500; letter-spacing: -.01em; margin: 16px 0 8px; }
+  p { font-size: 13px; line-height: 1.6; color: rgba(255,255,255,.5); }
+  .rule { height: 1px; background: rgba(255,255,255,.08); margin: 20px 0 16px; }
+  button {
+    width: 100%; padding: 11px; border-radius: 9px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04);
+    color: rgba(255,255,255,.92); font: inherit; font-size: 12px;
+    letter-spacing: .06em; text-transform: uppercase;
+  }
+  button:active { background: rgba(255,255,255,.08); }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="lbl"><span class="dot"></span> no signal</div>
+    <h1>The room is still there.</h1>
+    <p>You are not reachable right now, so nothing is being shown to you rather than something out of date. A clock you cannot trust is worse than no clock.</p>
+    <div class="rule"></div>
+    <button onclick="location.reload()">try again</button>
+  </div>
+</body>
+</html>

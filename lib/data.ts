@@ -392,3 +392,36 @@ export async function setReaction(postId: string, kind: ReactionKind, prev: Reac
     if (error) fail('reacting', error);
   }
 }
+
+/* ---------------- push subscriptions ---------------- */
+
+/** Attach this device so the room can reach it when the tab is closed. */
+export async function savePushSub(sub: PushSubscriptionJSON): Promise<void> {
+  if (DEMO_MODE) return;
+  const { endpoint, keys } = sub;
+  if (!endpoint || !keys?.p256dh || !keys?.auth) throw new Error('the browser handed us an incomplete subscription');
+  const { error } = await supabase().rpc('save_push_subscription', {
+    p_endpoint: endpoint, p_p256dh: keys.p256dh, p_auth: keys.auth,
+    p_ua: typeof navigator === 'undefined' ? null : navigator.userAgent.slice(0, 200),
+  });
+  if (error) fail('attaching this device', error);
+}
+
+/** Detach it again. */
+export async function dropPushSub(endpoint: string): Promise<void> {
+  if (DEMO_MODE) return;
+  const { error } = await supabase().rpc('drop_push_subscription', { p_endpoint: endpoint });
+  if (error) fail('detaching this device', error);
+}
+
+/* ---------------- leaving ---------------- */
+
+/** Full erase. Everything they wrote is removed and the seat returns to the
+    pool. Irreversible by design — see supabase/migrations for what goes. */
+export async function deleteAccount(): Promise<void> {
+  if (DEMO_MODE) { demo.signOut(); window.location.href = '/'; return; }
+  const { error } = await supabase().rpc('delete_account');
+  if (error) fail('closing your seat', error);
+  await supabase().auth.signOut();
+  window.location.href = '/';
+}

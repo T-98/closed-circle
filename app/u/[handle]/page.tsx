@@ -10,6 +10,7 @@ import Shell from '@/components/Shell';
 import PostCard from '@/components/PostCard';
 import { Seal, tierOf } from '@/components/Seal';
 import { IconEdit } from '@/components/Icon';
+import LeaveCircle from '@/components/LeaveCircle';
 import { getUser, myChecks, myProfile, postsByAuthor, profileByHandle, updateProfile, uploadImage } from '@/lib/data';
 import { LAPSE_PENALTY, Post, Profile, pledgeStatus, timeLeft } from '@/lib/types';
 import { toast } from 'sonner';
@@ -267,6 +268,8 @@ export default function ProfilePage() {
               </div>
             </Tabs.Content>
           </Tabs.Root>
+
+          {isMe && prof && <LeaveCircle me={prof} />}
         </div>
       </Shell>
     </>

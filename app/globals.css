@@ -1410,3 +1410,111 @@ kbd {
   .nav-logo span { display: none; }
   .post-headline { display: none; }
 }
+
+/* ============================================================
+   INSTALL + PUSH
+   The room on the home screen, and the only channel that reaches
+   a locked phone. Colour stays a signal here, not a surface.
+   ============================================================ */
+
+.install {
+  position: fixed; z-index: 130; left: 50%; transform: translateX(-50%);
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  width: min(400px, calc(100vw - 28px));
+  background: linear-gradient(180deg, var(--bg-card), var(--bg-card-end));
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  padding: 16px 16px 14px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.7);
+  animation: cc-install-in var(--dur-delta, 320ms) var(--ease) both;
+}
+@keyframes cc-install-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(10px); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+.install-lbl {
+  display: flex; align-items: center; gap: 7px;
+  font-family: var(--font-mono); font-size: var(--mono-xs); letter-spacing: var(--mono-xs-track);
+  text-transform: uppercase; color: var(--fg-ghost);
+}
+.install-dot {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--blue); box-shadow: 0 0 8px var(--blue);
+}
+.install-head { margin-top: 11px; font-size: 14.5px; color: var(--fg-strong); letter-spacing: -0.01em; }
+.install-body { margin-top: 6px; font-size: 12.5px; line-height: 1.6; color: var(--fg-muted); }
+.install-row { display: flex; gap: 8px; margin-top: 14px; }
+.install-go, .install-no {
+  height: 38px; padding: 0 14px; border-radius: 9px; cursor: pointer;
+  font-family: var(--font-mono); font-size: var(--mono-sm); letter-spacing: var(--mono-sm-track);
+  text-transform: uppercase; border: 1px solid var(--border);
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.install-go { flex: 1; background: rgba(82, 168, 255, 0.10); border-color: var(--blue-line); color: var(--fg-strong); }
+.install-go:hover { background: rgba(82, 168, 255, 0.16); }
+.install-no { background: transparent; color: var(--fg-faint); margin-left: auto; }
+.install-no:hover { color: var(--fg-muted); border-color: var(--border-strong, var(--border)); }
+
+/* push card in the right rail */
+.push-row { display: flex; align-items: center; gap: 10px; }
+.push-state {
+  flex: 1; font-family: var(--font-mono); font-size: 10.5px; line-height: 1.55;
+  color: var(--fg-ghost);
+}
+.push-btn {
+  width: 100%; height: 36px; margin-top: 11px; border-radius: 9px; cursor: pointer;
+  background: rgba(232, 180, 90, 0.09); border: 1px solid var(--amber-line); color: var(--fg-strong);
+  font-family: var(--font-mono); font-size: var(--mono-sm); letter-spacing: var(--mono-sm-track);
+  text-transform: uppercase;
+  transition: background var(--dur-fast) var(--ease);
+}
+.push-btn:hover { background: rgba(232, 180, 90, 0.15); }
+.push-btn:disabled { opacity: 0.45; cursor: default; }
+.push-on {
+  display: flex; align-items: center; gap: 7px; margin-top: 11px;
+  font-family: var(--font-mono); font-size: 10.5px; color: var(--fg-faint);
+}
+.push-on i { width: 5px; height: 5px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); font-style: normal; }
+
+/* danger zone — account deletion, on the profile */
+.danger { margin-top: 26px; border-top: 1px solid var(--border-hair); padding-top: 18px; }
+.danger-head {
+  font-family: var(--font-mono); font-size: var(--mono-xs); letter-spacing: var(--mono-xs-track);
+  text-transform: uppercase; color: var(--fg-ghost);
+}
+.danger-body { margin-top: 8px; font-size: 12.5px; line-height: 1.65; color: var(--fg-muted); max-width: 62ch; }
+.danger-open {
+  margin-top: 13px; height: 34px; padding: 0 13px; border-radius: 8px; cursor: pointer;
+  background: transparent; border: 1px solid var(--border); color: var(--fg-faint);
+  font-family: var(--font-mono); font-size: var(--mono-sm); letter-spacing: var(--mono-sm-track);
+  text-transform: uppercase;
+  transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.danger-open:hover { color: var(--red); border-color: var(--red-line); }
+.danger-confirm { margin-top: 14px; border: 1px solid var(--red-line); border-radius: var(--radius-lg); padding: 15px; background: var(--red-dim); }
+.danger-confirm p { font-size: 12.5px; line-height: 1.65; color: var(--fg-muted); }
+.danger-confirm p b { color: var(--fg-strong); font-weight: 500; }
+.danger-confirm input {
+  width: 100%; margin-top: 11px; height: 38px; padding: 0 11px; border-radius: 8px;
+  background: rgba(0, 0, 0, 0.4); border: 1px solid var(--border); color: var(--fg-strong);
+  font-family: var(--font-mono); font-size: 13px;
+}
+.danger-confirm input:focus { outline: none; border-color: var(--red-line); }
+.danger-actions { display: flex; gap: 8px; margin-top: 12px; }
+.danger-go {
+  height: 36px; padding: 0 14px; border-radius: 8px; cursor: pointer;
+  background: rgba(248, 113, 113, 0.12); border: 1px solid var(--red-line); color: var(--red);
+  font-family: var(--font-mono); font-size: var(--mono-sm); letter-spacing: var(--mono-sm-track);
+  text-transform: uppercase;
+}
+.danger-go:disabled { opacity: 0.4; cursor: default; }
+.danger-cancel {
+  height: 36px; padding: 0 14px; border-radius: 8px; cursor: pointer; margin-left: auto;
+  background: transparent; border: 1px solid var(--border); color: var(--fg-faint);
+  font-family: var(--font-mono); font-size: var(--mono-sm); letter-spacing: var(--mono-sm-track);
+  text-transform: uppercase;
+}
+
+@media (max-width: 700px) {
+  .install { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .install-row { flex-wrap: wrap; }
+}

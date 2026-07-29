@@ -10,6 +10,7 @@ import { DEMO_MODE, mintInvite, myInvite, myProfile, onNewNotification, postsByA
 import { MyInvite, Post, Profile, SeatStats, pledgeStatus, timeLeft } from '@/lib/types';
 import { Seal, TIERS, tierOf } from './Seal';
 import InviteCard from './InviteCard';
+import PushCard from './PushCard';
 
 const NAV = [
   { href: '/feed', label: 'Feed', accent: 'var(--blue)' },
@@ -153,6 +154,8 @@ export default function Shell({ children }: { children: ReactNode }) {
             )}
 
             <InviteCard />
+
+            <PushCard />
 
             <div className="rail-card">
               <div className="rail-card-head">tiers</div>
