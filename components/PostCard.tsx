@@ -120,6 +120,7 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
             <span className="post-headline">{post.author.headline}</span>
             {post.whyRanked === 'verdict' && <span className="why-chip w-verdict">needs your verdict</span>}
             {post.whyRanked === 'closing' && <span className="why-chip w-closing">closing soon</span>}
+            {post.whyRanked === 'unanswered' && <span className="why-chip w-silent">nobody has answered</span>}
           </div>
           <div className="post-meta">
             <span className="seat">seat {String(post.author.seat_no).padStart(3, '0')}</span>

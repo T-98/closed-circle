@@ -70,7 +70,7 @@ export interface Post {
   verdictDown: number;
   myVerdict: 1 | -1 | 0;
   /** Set by the ranker: why this item is placed where it is. */
-  whyRanked?: 'verdict' | 'closing' | null;
+  whyRanked?: 'verdict' | 'closing' | 'unanswered' | null;
 }
 
 /** One member's reactions to one post — for the who-reacted panel. */
