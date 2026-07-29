@@ -75,7 +75,7 @@ export default function Landing() {
             <h1>
               Say what you&rsquo;ll do.<br />
               Show that you did.<br />
-              <span className="dim">Or take the <b className="minus">&minus;5</b>.</span>
+              <span className="dim">We&rsquo;ll know which.</span>
             </h1>
             <p className="sub">
               Closed Circle is where founders tell the truth about the day and get held
