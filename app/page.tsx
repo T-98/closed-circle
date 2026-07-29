@@ -220,7 +220,7 @@ export default function Landing() {
           <span className="kicker">the room, right now</span>
           <h2>This is what it looks like inside.</h2>
           <p>
-            What founders are saying
+            {left} seats are still open.Founders are already at the table — see what they're saying
           </p>
         </div>
         <RoomPreview />
