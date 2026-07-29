@@ -3,9 +3,9 @@ import * as Tabs from '@radix-ui/react-tabs';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { createPost } from '@/lib/data';
-import { POST_MAX, Profile, timeLeft } from '@/lib/types';
-import { IconImage, IconRealness, IconSend, IconX } from './Icon';
-import { Avatar } from './primitives';
+import { POST_MAX, Profile } from '@/lib/types';
+import { IconImage, IconRealness, IconX } from './Icon';
+import { Seal } from './Seal';
 import DeadlinePicker from './DeadlinePicker';
 
 type Mode = 'post' | 'pledge';
@@ -15,7 +15,7 @@ export default function Composer({ me, onPosted }: { me: Profile; onPosted: () =
   const [body, setBody] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  const [deadline, setDeadline] = useState<string | null>(null);   // ISO string
+  const [deadline, setDeadline] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -37,11 +37,10 @@ export default function Composer({ me, onPosted }: { me: Profile; onPosted: () =
     setBusy(true);
     try {
       await createPost(body.trim(), file, mode === 'pledge' ? deadlineIso : null);
-      toast(mode === 'pledge' ? 'Pledged. The circle is watching the clock with you.' : 'Posted to the feed.');
+      toast(mode === 'pledge' ? 'Pledged. The circle is watching the clock with you.' : 'Posted. Nothing at stake, and that is fine.');
       setBody(''); setFile(null); setPreview(null); setDeadline(null); setMode('post');
       onPosted();
     } catch (e) {
-      /* keep the draft; tell the truth about what went wrong */
       toast.error(e instanceof Error ? e.message : 'Could not post. Try again.');
     } finally { setBusy(false); }
   }
@@ -51,12 +50,14 @@ export default function Composer({ me, onPosted }: { me: Profile; onPosted: () =
       <Tabs.Root value={mode} onValueChange={(v) => setMode(v as Mode)}>
         <Tabs.List className="composer-tabs" aria-label="Post type">
           <Tabs.Trigger value="post" className="composer-tab">Post</Tabs.Trigger>
-          <Tabs.Trigger value="pledge" className="composer-tab"><IconRealness /> Pledge</Tabs.Trigger>
-          {mode === 'pledge' && <span className="composer-tab-hint">deliver proof before it expires. the circle keeps score.</span>}
+          <Tabs.Trigger value="pledge" className="composer-tab t-pledge"><IconRealness /> Pledge</Tabs.Trigger>
+          <span className="composer-tab-hint">
+            {mode === 'pledge' ? 'a clock starts when you post' : 'no clock, no score'}
+          </span>
         </Tabs.List>
       </Tabs.Root>
       <div className="composer-body">
-        <Avatar src={me.avatar_url} name={me.name} size={40} />
+        <Seal realness={me.realness ?? 0} size={40} />
         <textarea
           value={body}
           onChange={(e) => setBody(e.target.value)}
@@ -83,13 +84,11 @@ export default function Composer({ me, onPosted }: { me: Profile; onPosted: () =
           <button className="icon-btn" aria-label="Attach image" title="Attach image" onClick={() => fileRef.current?.click()}>
             <IconImage />
           </button>
+          <span className="char-count" style={{ marginLeft: 6 }}>{body.length}/{POST_MAX}</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center' }}>
-          <span className={`char-count${over ? ' over' : ''}`}>{body.length}/{POST_MAX}</span>
-          <button className="btn btn-primary" disabled={!canSubmit} onClick={() => void submit()}>
-            <IconSend /> {busy ? 'Posting…' : mode === 'pledge' ? 'Pledge it' : 'Post'}
-          </button>
-        </div>
+        <button className="btn btn-primary btn-sm" disabled={!canSubmit} onClick={() => void submit()}>
+          {busy ? 'Posting…' : mode === 'pledge' ? 'Pledge it' : 'Post'}
+        </button>
       </div>
     </div>
   );

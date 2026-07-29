@@ -1,13 +1,20 @@
 'use client';
-import { useEffect, useState } from 'react';
+/* Landing — sell a $0 product to a skeptical founder in five seconds.
+   Hero + the door, four acts with live component demos, house rules, CTA. */
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { DEMO_MODE, getUser, myProfile, seatStats, signIn, Provider } from '@/lib/data';
+import { DEMO_MODE, getUser, myProfile, seatStats, signIn } from '@/lib/data';
 import { SeatStats } from '@/lib/types';
-import { IconRealness, ProviderIcon, ReactionIcon } from '@/components/Icon';
+import { Seal } from '@/components/Seal';
+import { IconEye, IconRealness } from '@/components/Icon';
 
-/* One door for the pilot. Apple / X / LinkedIn can return when they earn it. */
-const PROVIDERS: { id: Provider; label: string }[] = [
-  { id: 'google', label: 'Continue with Google' },
+const RULES = [
+  { t: 'Raw footage only', p: 'Proof is what happened, not what it looked like. Nobody here is impressed by a render.' },
+  { t: 'Your word has a score', p: 'Realness moves through verdicts and lapses. There is no other input. There will never be one.' },
+  { t: 'What’s said here stays here', p: 'No public profiles, no share buttons, no screenshots of the room.' },
+  { t: 'No follower counts, ever', p: 'Not hidden, not private — absent. The number on your avatar is whether you deliver.' },
+  { t: 'Roasting is sanctioned', p: 'Cap, Cope and Cooked sit next to Respect and Real. Friends do not only clap.' },
+  { t: '500 seats', p: 'Then the door closes. Scarcity is not a growth tactic here, it is the only way the room stays honest.' },
 ];
 
 export default function Landing() {
@@ -17,11 +24,34 @@ export default function Landing() {
   useEffect(() => {
     void seatStats().then(setSeats);
     void getUser().then(async (u) => {
-      if (u && (await myProfile())) router.replace('/feed');
+      if (u) {
+        const p = await myProfile();
+        if (p?.seat_no) router.replace('/feed');
+      }
     });
   }, [router]);
 
-  const pct = Math.min(100, Math.round((seats.claimed / seats.total) * 100));
+  const left = seats.total - seats.claimed;
+  /* deterministic scatter for the door grid */
+  const doorCells = useMemo(() => {
+    const cells: ('claimed' | 'newest' | '')[] = Array.from({ length: 200 }, () => '');
+    const n = Math.min(200, seats.claimed);
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    let placed = 0;
+    /* fill mostly from the front with light scatter, newest last */
+    for (let i = 0; i < 200 && placed < n; i++) {
+      if (i < n * 0.7 || rnd() < 0.25) { cells[i] = 'claimed'; placed++; }
+    }
+    for (let i = 0; placed < n && i < 200; i++) {
+      if (!cells[i]) { cells[i] = 'claimed'; placed++; }
+    }
+    const lastIdx = cells.lastIndexOf('claimed');
+    if (lastIdx >= 0) cells[lastIdx] = 'newest';
+    return cells;
+  }, [seats.claimed]);
+
+  function enter() { void signIn('google'); }
 
   return (
     <>
@@ -29,190 +59,191 @@ export default function Landing() {
         <div className="nav-inner">
           <span className="nav-logo">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/assets/logo.svg" alt="" width={28} height={28} />
-            closed circle
+            <img src="/assets/logo.svg" alt="" width={26} height={26} />
+            <span>closed circle</span>
           </span>
-          <span className="nav-seat">pilot · <b>{seats.total - seats.claimed}</b> seats left</span>
+          <span className="nav-seat">pilot · <b>{left}</b> seats left</span>
         </div>
       </header>
 
-      {/* ================= HERO ================= */}
+      {/* ---------- hero ---------- */}
       <section className="hero">
         <div className="container hero-grid">
           <div>
-            <div className="hero-badge"><span className="dot" /> invite-only · {seats.total} seats · realness is earned</div>
-            <h1>Say what you&rsquo;ll do. Show that you did. That&rsquo;s the whole app.</h1>
+            <span className="hero-badge">invite-only · 500 seats · realness is earned</span>
+            <h1>
+              Say what you&rsquo;ll do.<br />
+              Show that you did.<br />
+              <span className="dim">That&rsquo;s the whole app.</span>
+            </h1>
             <p className="sub">
-              Closed Circle is where founders tell the truth about the day and get held to their
-              word. <strong>Every kind of founder</strong> — the bakery, the clinic, the fund, the
-              farm, the studio, the SaaS. Pledge in public, deliver proof before it expires, and
-              the circle rates your <strong>realness</strong>. No clout to chase. No audience to
-              perform for. Just people who&rsquo;ve carried the same weight, watching you carry yours.
+              Closed Circle is where founders tell the truth about the day and get held
+              to their word. Pledge in public, deliver proof before it expires, and the
+              circle rates your <strong>realness</strong>. No clout to chase. No audience
+              to perform for. Just people who&rsquo;ve carried the same weight, watching
+              you carry yours.
             </p>
-
-            <div className="auth-card" id="join">
-              <h3>Take your seat</h3>
-              <p className="hint">You&rsquo;ll need an invite code from a member after sign-in.</p>
-              <div className="auth-providers">
-                {PROVIDERS.map((p) => (
-                  <button key={p.id} className="btn-provider" onClick={() => void signIn(p.id)}>
-                    <ProviderIcon provider={p.id} />
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-              <p className="auth-foot">
-                {DEMO_MODE ? 'demo mode · any provider signs you into a seeded circle' : 'we store your name and avatar. nothing else. no feed algorithm, no ads, ever.'}
-              </p>
+            <div className="hero-ctas">
+              <button className="btn btn-blue" onClick={enter}>Take your seat →</button>
+              <a className="btn btn-secondary" href="#act-1">See the room</a>
             </div>
-
-            <div className="seat-meter">
-              <div className="row"><span>seats claimed</span><b>{seats.claimed} / {seats.total}</b></div>
-              <div className="seat-bar"><i style={{ width: `${Math.max(2, pct)}%` }} /></div>
-            </div>
+            <p className="hero-ticker"><b>seat {String(seats.claimed).padStart(3, '0')}</b> was just taken · recently</p>
           </div>
 
-          <div className="hero-art">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/assets/hero-circle.svg" alt="A closed circle of twelve seats around a table labeled 'the table — no clout, no pitch', ringed by a dashed invite-only boundary" />
+          {/* the door */}
+          <div className="door" aria-label={`${seats.claimed} of ${seats.total} seats claimed`}>
+            <div className="door-head">
+              <span className="dh-l">the door</span>
+              <span className="dh-r">{seats.claimed} / {seats.total} claimed</span>
+            </div>
+            <div className="door-grid">
+              {doorCells.map((c, i) => <i key={i} className={c} />)}
+            </div>
+            <p className="door-foot">
+              every filled square is a founder who put their word on the record.<br />
+              when they&rsquo;re gone, the door closes.
+            </p>
           </div>
         </div>
       </section>
 
-      {/* ================= REALNESS ================= */}
-      <section className="section">
-        <div className="container">
-          <div className="section-eyebrow">The Realness System</div>
-          <h2>Accountability with a score attached.</h2>
-          <p className="lead">
-            Realness is the number next to your name. You can&rsquo;t buy it, post your way to it, or
-            network it up. There is exactly one way to earn it: do the thing you said you&rsquo;d do,
-            in front of people who checked.
-          </p>
-
-          <div className="realness-grid">
-            <ol className="realness-steps">
-              <li>
-                <span className="step-n">01</span>
-                <div>
-                  <h3>Pledge it, in public</h3>
-                  <p>A pledge is a post with a deadline you set. &ldquo;Second location lease signed by Friday.&rdquo; &ldquo;Ten customer calls before Sunday.&rdquo; The moment you post it, the circle is watching the clock with you.</p>
-                </div>
-              </li>
-              <li>
-                <span className="step-n">02</span>
-                <div>
-                  <h3>The circle checks you</h3>
-                  <p>Any member can run a <strong>realness check</strong> on your open pledge — a public &ldquo;show us.&rdquo; Checks stack on the card. Telling one person your plan is easy to forget; being checked by four founders isn&rsquo;t.</p>
-                </div>
-              </li>
-              <li>
-                <span className="step-n">03</span>
-                <div>
-                  <h3>Deliver the receipts</h3>
-                  <p>Before your deadline, post proof — words, photos, whatever shows the work. The circle judges it: <strong>Real</strong> is +1 realness. <strong>Not it</strong> is −1. Your score is other founders&rsquo; verdicts, nothing else.</p>
-                </div>
-              </li>
-              <li>
-                <span className="step-n">04</span>
-                <div>
-                  <h3>Miss it, and it costs you</h3>
-                  <p>No proof before expiry: the pledge lapses and drains <strong>−5 realness</strong>, automatically. Yes, your score can go negative. Your profile will say <strong className="pre-rev">pre-revenue</strong>. Everyone will know what it means.</p>
-                </div>
-              </li>
-            </ol>
-
-            {/* live-styled mock of an actual pledge card */}
-            <div className="realness-demo" aria-hidden="true">
-              <article className="post">
-                <div className="post-head">
-                  <div className="avatar">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/assets/avatar-a3.svg" alt="" />
-                  </div>
-                  <div className="post-who">
-                    <div className="post-name">Rosa Delgado</div>
-                    <div className="post-meta">
-                      <span>Founder · Third Wave Bakery</span>
-                      <span>·</span>
-                      <span className="seat">seat 118</span>
-                      <span>·</span>
-                      <span className="meta-realness"><IconRealness size={11} /> 17</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="pledge-strip s-open">
-                  <IconRealness />
-                  <span className="ps-kind">pledge</span>
-                  <span className="ps-dot">·</span>
-                  <span className="ps-time">2d 6h left</span>
-                  <span className="ps-checks">4 checking</span>
-                </div>
-                <div className="post-body">
-                  PLEDGE: lease signed on the second location by Friday — or I tell you all exactly why I flinched.
-                </div>
-                <div className="post-foot">
-                  <div className="react-row">
-                    <span className="react-chip on"><ReactionIcon kind="respect" /><span className="rc-n">6</span></span>
-                    <span className="react-chip on k-real"><ReactionIcon kind="real" /><span className="rc-n">3</span></span>
-                    <span className="react-chip on k-ship"><ReactionIcon kind="ship" /><span className="rc-n">2</span></span>
-                  </div>
-                  <span className="comment-toggle" style={{ pointerEvents: 'none' }}>2 comments</span>
-                </div>
-              </article>
-              <div className="demo-outcomes">
-                <div className="outcome good"><IconRealness /> proof delivered → circle verdicts → <b>+realness</b></div>
-                <div className="outcome bad">deadline missed → lapsed → <b>−5</b> · negative score reads <b>&ldquo;pre-revenue&rdquo;</b></div>
-              </div>
+      {/* ---------- act 1 · pledge ---------- */}
+      <section className="act" id="act-1">
+        <div className="container act-grid">
+          <div>
+            <div className="act-kicker"><span className="n">01</span><span style={{ color: 'var(--amber)' }}>pledge</span></div>
+            <h2>Say it where it costs something.</h2>
+            <p className="act-body">
+              A deadline you pick yourself, in a room of people who will remember it.
+              No draft, no scheduling, no audience to warm up.
+            </p>
+            <p className="act-note">the composer has two tabs. one of them starts a clock.</p>
+          </div>
+          <div className="act-demo">
+            <div className="demo-tabs"><span>Post</span><span className="on">Pledge</span></div>
+            <p className="demo-pledge-body">PLEDGE: pilot batch of 60 units ships Friday. Photos of the pallet or it didn&rsquo;t happen.</p>
+            <div className="demo-chips">
+              <span className="demo-chip amber">3d</span>
+              <span className="demo-chip">fri 18:00</span>
+              <span className="demo-count">2d 23h left</span>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ================= WHY ================= */}
-      <section className="section">
-        <div className="container">
-          <div className="section-eyebrow">Why this exists</div>
-          <h2>The real truths of being a founder need a room.</h2>
-          <p className="lead">
-            Building alone is the #1 reason founders lose momentum — and LinkedIn is a marketing
-            game where everyone is fine and everything is up-and-to-the-right. This is the other
-            room: friends and mentors who are founders or have been, the end-of-day table where you
-            say how it actually went. Three rules hold it together.
-          </p>
-          <div className="principles">
-            <div className="principle">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/icon-nomask.svg" alt="" />
-              <h3>Raw footage only</h3>
-              <p>The churn week, the flinch, the lease you almost didn&rsquo;t sign. Text and images, no reposts, no reach metrics. The hard-truth post is worth more here than the highlight reel, and everyone knows it.</p>
-            </div>
-            <div className="principle">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/icon-ledger.svg" alt="" />
-              <h3>Your word has a score</h3>
-              <p>Pledges, realness checks, receipts, and a realness rating on every profile. Telling 500 founders you&rsquo;ll do a thing is the strongest forcing function ever built. We just wrote it down.</p>
-            </div>
-            <div className="principle">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/icon-circle.svg" alt="" />
-              <h3>The circle is closed</h3>
-              <p>500 seats, invite-only, every member vouched for by another — restaurateurs, builders, clinicians, creators. When the seats are gone, the door closes. Small enough that your word matters.</p>
-            </div>
+      {/* ---------- act 2 · check ---------- */}
+      <section className="act band">
+        <div className="container act-grid">
+          <div>
+            <div className="act-kicker"><span className="n">02</span><span style={{ color: 'var(--blue)' }}>check</span></div>
+            <h2>Someone decides to watch.</h2>
+            <p className="act-body">
+              A realness check is not a like. It is a person saying: I am holding this.
+              Their name is attached to your clock until it stops.
+            </p>
+            <p className="act-note">&ldquo;realness check — show us&rdquo;</p>
           </div>
+          <div className="act-demo">
+            <div className="demo-check-head">2 checking</div>
+            <div className="demo-checker">
+              <Seal realness={31} size={28} />
+              <span><b>Sam Idowu</b><i>checked 3h ago</i></span>
+            </div>
+            <div className="demo-checker">
+              <Seal realness={23} size={28} />
+              <span><b>Ana Reyes</b><i>checked 1h ago</i></span>
+            </div>
+            <div className="demo-checkbtn"><IconEye size={13} /> realness check — show us</div>
+          </div>
+        </div>
+      </section>
 
-          <div className="landing-cta">
-            <h3>{seats.total - seats.claimed} seats left in the pilot.</h3>
-            <p>When they&rsquo;re gone, the door closes. Bring your realness.</p>
-            <a className="btn btn-primary" href="#join">Take your seat</a>
+      {/* ---------- act 3 · proof ---------- */}
+      <section className="act">
+        <div className="container act-grid">
+          <div>
+            <div className="act-kicker"><span className="n">03</span><span style={{ color: 'var(--green)' }}>proof</span></div>
+            <h2>The receipts, or the −5.</h2>
+            <p className="act-body">
+              Before the clock runs out you post what actually happened. Text, a photo,
+              the ugly screenshot. Miss it and the record writes itself: minus five,
+              automatically, forever.
+            </p>
+            <p className="act-note">raw footage only.</p>
           </div>
+          <div className="act-demo">
+            <div className="proof" style={{ margin: 0 }}>
+              <div className="proof-top">
+                <span className="proof-label"><IconRealness size={14} /> the receipts</span>
+                <span className="proof-when">delivered 3 days early</span>
+              </div>
+              <p className="proof-body">Sent Tuesday, three days early. Confirmation attached; the circle works.</p>
+              <div className="proof-file" style={{ border: '1px solid var(--border)', borderRadius: 9, marginTop: 11 }}>
+                pallet-friday.jpg · raw footage only
+              </div>
+              <span className="proof-stamp" style={{ animation: 'none', position: 'static', display: 'inline-block', marginTop: 12 }}>judged real</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- act 4 · verdict ---------- */}
+      <section className="act band">
+        <div className="container act-grid">
+          <div>
+            <div className="act-kicker"><span className="n">04</span><span style={{ color: 'var(--cap)' }}>verdict</span></div>
+            <h2>The circle rules on it.</h2>
+            <p className="act-body">
+              Real, plus one. Not it, minus one. Realness cannot be bought, farmed or
+              posted for. It only moves when someone who watched you decides whether
+              you delivered.
+            </p>
+            <p className="act-note">below zero we call it pre-revenue. it is funnier when it is not you.</p>
+          </div>
+          <div className="act-demo">
+            <div className="demo-check-head" style={{ color: 'var(--fg-ghost)' }}>the scoreboard</div>
+            <div className="demo-scoreboard">
+              <span className="demo-score"><Seal realness={31} size={46} /><i style={{ color: 'var(--green)' }}>real</i></span>
+              <span className="demo-score"><Seal realness={12} size={46} /><i style={{ color: 'var(--amber)' }}>holding</i></span>
+              <span className="demo-score"><Seal realness={0} size={46} /><i>unproven</i></span>
+              <span className="demo-score"><Seal realness={-3} size={46} /><i style={{ color: 'var(--red)' }}>pre-revenue</i></span>
+            </div>
+            <p className="demo-note">the ring fills toward the next tier. it empties too.</p>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- house rules ---------- */}
+      <section className="rules">
+        <div className="container">
+          <div className="rules-head">house rules</div>
+          <div className="rules-grid">
+            {RULES.map((r) => (
+              <div className="rule" key={r.t}>
+                <b>{r.t}</b>
+                <p>{r.p}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- CTA ---------- */}
+      <section className="cta">
+        <div className="container">
+          <div className="cta-kicker">{left} seats left</div>
+          <h2>The circle keeps score.<br /><span className="dim">Nothing else does.</span></h2>
+          <button className="btn btn-primary" onClick={enter}>Take your seat</button>
+          {DEMO_MODE && (
+            <p className="hero-ticker" style={{ marginTop: 18 }}>demo mode — the door opens without credentials.</p>
+          )}
         </div>
       </section>
 
       <footer className="footer">
         <div className="footer-inner">
-          <div className="copy">© 2026 Closed Circle · built by <a href="https://divyanshkhare.com">Divyansh Khare</a></div>
-          <div className="copy">seat {String(seats.claimed).padStart(3, '0')} of {seats.total} was just taken</div>
+          <span className="copy">closed circle · pilot</span>
+          <span className="copy">no followers. no feed algorithm you can game. no light mode.</span>
         </div>
       </footer>
     </>

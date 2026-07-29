@@ -1,8 +1,7 @@
 'use client';
-/* The checks center: every promise you're holding someone to, and every
-   promise the circle is holding you to. A check CONCLUDES here — you cast
-   your verdict on delivered proof (±1 realness), or the lapse drains −5.
-   Every row shows exactly where the points went. */
+/* The checks center. A check CONCLUDES here — you cast your verdict on
+   delivered proof (±1), or the lapse drains −5. The record is the record:
+   one vote, no un-voting. */
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -10,8 +9,8 @@ import * as Tabs from '@radix-ui/react-tabs';
 import { toast } from 'sonner';
 import AppNav from '@/components/AppNav';
 import Shell from '@/components/Shell';
-import { Avatar } from '@/components/primitives';
-import { IconEye, IconImage, IconRealness, IconX } from '@/components/Icon';
+import { Seal } from '@/components/Seal';
+import { IconImage, IconRealness, IconX } from '@/components/Icon';
 import { getUser, myChecks, myProfile, setVerdict, submitProof } from '@/lib/data';
 import { CheckEntry, LAPSE_PENALTY, pledgeStatus, timeAgo, timeLeft } from '@/lib/types';
 
@@ -48,17 +47,19 @@ function ProofForm({ postId, onDelivered }: { postId: string; onDelivered: () =>
 
   if (!open) {
     return (
-      <button className="btn btn-secondary btn-sm" style={{ fontSize: 12.5 }} onClick={() => setOpen(true)}>
+      <button className="btn btn-green btn-sm" onClick={() => setOpen(true)}>
         <IconImage size={14} /> Deliver proof
       </button>
     );
   }
   return (
     <div className="proof proof-form" style={{ margin: '8px 0 0', width: '100%' }}>
-      <div className="proof-label">show the circle</div>
+      <div className="proof-top">
+        <span className="proof-label" style={{ color: 'var(--fg-muted)' }}><IconRealness size={14} /> show the circle</span>
+      </div>
       <textarea value={body} onChange={(ev) => setBody(ev.target.value)} placeholder="What got done. Receipts welcome." maxLength={2000} aria-label="Proof text" />
       {preview && (
-        <div className="proof-image">
+        <div className="proof-image" style={{ cursor: 'default', marginBottom: 10 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={preview} alt="proof attachment" />
         </div>
@@ -67,10 +68,28 @@ function ProofForm({ postId, onDelivered }: { postId: string; onDelivered: () =>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={(ev) => pick(ev.target.files?.[0])} />
         <button className="icon-btn" aria-label="Attach proof image" onClick={() => fileRef.current?.click()}><IconImage /></button>
         <button className="btn-ghost" onClick={() => setOpen(false)}>cancel</button>
-        <button className="btn btn-primary" style={{ marginLeft: 'auto', fontSize: 13 }} disabled={busy || (!body.trim() && !file)} onClick={() => void send()}>
+        <button className="btn btn-primary btn-sm" style={{ marginLeft: 'auto' }} disabled={busy || (!body.trim() && !file)} onClick={() => void send()}>
           {busy ? 'Delivering…' : 'Deliver proof'}
         </button>
       </div>
+    </div>
+  );
+}
+
+/* ---- per-verdict ledger bars ---- */
+function Ledger({ up, down, lapsed }: { up: number; down: number; lapsed?: boolean }) {
+  if (lapsed) {
+    return (
+      <div className="check-ledger" aria-label="lapsed">
+        {Array.from({ length: 5 }, (_, i) => <i key={i} className="down" />)}
+      </div>
+    );
+  }
+  if (up + down === 0) return null;
+  return (
+    <div className="check-ledger" aria-label={`${up} real, ${down} not it`}>
+      {Array.from({ length: Math.min(up, 12) }, (_, i) => <i key={`u${i}`} className="up" />)}
+      {Array.from({ length: Math.min(down, 12) }, (_, i) => <i key={`d${i}`} className="down" />)}
     </div>
   );
 }
@@ -84,20 +103,18 @@ function CheckRow({ e, direction, canDeliver = false, onChanged }: { e: CheckEnt
   const [busy, setBusy] = useState(false);
 
   async function conclude(v: 1 | -1) {
-    if (busy) return;
-    const prev = my;
-    const next = prev === v ? 0 : v;
+    if (busy || my !== 0) return; /* the record is the record */
     setBusy(true);
-    setMy(next);
-    setUp((n) => n + (v === 1 ? (next === 1 ? 1 : -1) : prev === 1 ? -1 : 0));
-    setDown((n) => n + (v === -1 ? (next === -1 ? 1 : -1) : prev === -1 ? -1 : 0));
-    if (next === 1) toast(`Check concluded: Real. +1 realness to ${e.other.name}.`);
-    else if (next === -1) toast(`Check concluded: Not it. −1 realness to ${e.other.name}.`);
-    else toast('Verdict withdrawn. The check is open again.');
+    setMy(v);
+    if (v === 1) setUp((n) => n + 1); else setDown((n) => n + 1);
+    toast(v === 1
+      ? `Verdict cast: Real. +1 realness to ${e.other.name}.`
+      : 'Verdict cast: Not it. −1. Say why in the thread.');
     try {
-      await setVerdict(e.pledge.id, v, prev);
+      await setVerdict(e.pledge.id, v, 0);
     } catch (err) {
-      setMy(prev); setUp(e.pledge.verdictUp); setDown(e.pledge.verdictDown);
+      setMy(0);
+      if (v === 1) setUp((n) => n - 1); else setDown((n) => n - 1);
       toast.error(err instanceof Error ? err.message : 'Verdict did not land.');
     } finally { setBusy(false); }
   }
@@ -105,28 +122,24 @@ function CheckRow({ e, direction, canDeliver = false, onChanged }: { e: CheckEnt
   return (
     <div className="check-row">
       <Link href={`/u/${e.other.handle}`} aria-label={e.other.name}>
-        <Avatar src={e.other.avatar_url} name={e.other.name} size={38} ring={(e.other.realness ?? 0) >= 20} />
+        <Seal realness={e.other.realness ?? 0} size={38} />
       </Link>
       <div className="check-main">
         <div className="check-top">
           <b><Link href={`/u/${e.other.handle}`}>{e.other.name}</Link></b>
           <span className="check-when">checked {timeAgo(e.checked_at)} ago</span>
-          <span style={{ marginLeft: 'auto' }}>
-            {st === 'open' && e.pledge.deadline && <span className="status-pill s-open">{timeLeft(e.pledge.deadline)}</span>}
-            {st === 'delivered' && <span className="status-pill s-delivered">proof delivered</span>}
-            {st === 'lapsed' && <span className="status-pill s-lapsed">lapsed</span>}
-          </span>
+          {st === 'open' && e.pledge.deadline && <span className="status-pill s-open">{timeLeft(e.pledge.deadline)}</span>}
+          {st === 'delivered' && <span className="status-pill s-delivered">proof delivered</span>}
+          {st === 'lapsed' && <span className="status-pill s-lapsed">lapsed −{LAPSE_PENALTY}</span>}
         </div>
-        <div className="check-body">{e.pledge.body}</div>
+        <Link href={`/p/${e.pledge.id}`} className="check-body">{e.pledge.body}</Link>
 
-        {/* ---- the conclusion line ---- */}
         {st === 'open' && direction === 'byMe' && (
           <div className="check-conclude">
             <span className="check-net">open — concluded by proof, or by the clock</span>
           </div>
         )}
 
-        {/* your own open pledge: deliver the receipts right here */}
         {st === 'open' && direction === 'onMe' && (
           <div className="check-conclude">
             {canDeliver
@@ -136,39 +149,47 @@ function CheckRow({ e, direction, canDeliver = false, onChanged }: { e: CheckEnt
         )}
 
         {st === 'delivered' && direction === 'byMe' && (
-          <div className="check-conclude">
-            <button className={`react-chip k-ship${my === 1 ? ' on' : ''}`} disabled={busy}
-              onClick={() => void conclude(1)} aria-pressed={my === 1}>
-              <IconRealness /> Real {up > 0 ? up : ''}
-            </button>
-            <button className={`react-chip k-felt${my === -1 ? ' on' : ''}`} disabled={busy}
-              onClick={() => void conclude(-1)} aria-pressed={my === -1}>
-              <IconX size={12} /> Not it {down > 0 ? down : ''}
-            </button>
-            <span className="check-net">
-              {my !== 0
-                ? <>concluded — you gave <b className={my === 1 ? 'pos' : 'neg'}>{net(my)}</b> · circle net <b className={up - down < 0 ? 'neg' : 'pos'}>{net(up - down)}</b></>
-                : <>awaiting your verdict · circle net <b className={up - down < 0 ? 'neg' : 'pos'}>{net(up - down)}</b></>}
-            </span>
-          </div>
+          <>
+            <div className="check-conclude">
+              {my === 0 ? (
+                <>
+                  <button className={`pv-chip v-real`} disabled={busy} onClick={() => void conclude(1)}>
+                    <IconRealness /> Real {up > 0 ? up : ''}
+                  </button>
+                  <button className={`pv-chip v-notit`} disabled={busy} onClick={() => void conclude(-1)}>
+                    <IconX size={12} /> Not it {down > 0 ? down : ''}
+                  </button>
+                  <span className="check-net">awaiting your verdict · circle net <b className={up - down < 0 ? 'neg' : 'pos'}>{net(up - down)}</b></span>
+                </>
+              ) : (
+                <span className="check-net">
+                  concluded — you gave <b className={my === 1 ? 'pos' : 'neg'}>{net(my)}</b> · circle net <b className={up - down < 0 ? 'neg' : 'pos'}>{net(up - down)}</b>
+                </span>
+              )}
+            </div>
+            <Ledger up={up} down={down} />
+          </>
         )}
 
         {st === 'delivered' && direction === 'onMe' && (
-          <div className="check-conclude">
-            <span className="check-net">
-              you delivered · verdicts: <b className="pos">+{up}</b> / <b className="neg">−{down}</b> → net{' '}
-              <b className={up - down < 0 ? 'neg' : 'pos'}>{net(up - down)} realness</b>
-            </span>
-          </div>
+          <>
+            <div className="check-conclude">
+              <span className="check-net">
+                you delivered · verdicts: <b className="pos">+{up}</b> / <b className="neg">−{down}</b> → net{' '}
+                <b className={up - down < 0 ? 'neg' : 'pos'}>{net(up - down)} realness</b>
+              </span>
+            </div>
+            <Ledger up={up} down={down} />
+          </>
         )}
 
         {st === 'lapsed' && (
-          <div className="check-conclude">
-            <span className="check-net">
-              concluded — no proof before expiry · <b className="neg">−{LAPSE_PENALTY} realness</b>
-              {direction === 'byMe' ? ` drained from ${e.other.name}` : ' drained from you'}
-            </span>
-          </div>
+          <>
+            <div className="check-conclude">
+              <span className="check-net mono-red">the clock concluded it. no verdict was needed.</span>
+            </div>
+            <Ledger up={0} down={0} lapsed />
+          </>
         )}
       </div>
     </div>
@@ -178,7 +199,6 @@ function CheckRow({ e, direction, canDeliver = false, onChanged }: { e: CheckEnt
 function Section({ entries, direction, onChanged }: { entries: CheckEntry[]; direction: 'byMe' | 'onMe'; onChanged: () => void }) {
   const active = entries.filter((e) => pledgeStatus(e.pledge) === 'open');
   const settled = entries.filter((e) => pledgeStatus(e.pledge) !== 'open');
-  /* several people can check the same pledge — show the proof form once per pledge */
   const firstOfPledge = new Set<string>();
   const deliverHere = new Set<number>();
   active.forEach((e, i) => {
@@ -186,7 +206,7 @@ function Section({ entries, direction, onChanged }: { entries: CheckEntry[]; dir
   });
   return (
     <>
-      <div className="sec-label"><IconEye size={12} /> active — the clock is running</div>
+      <div className="sec-label tone-amber">active — the clock is running</div>
       {active.length === 0 && (
         <p className="sec-empty">
           {direction === 'byMe'
@@ -199,7 +219,7 @@ function Section({ entries, direction, onChanged }: { entries: CheckEntry[]; dir
           canDeliver={direction === 'onMe' && deliverHere.has(i)} onChanged={onChanged} />
       ))}
 
-      <div className="sec-label"><IconRealness size={12} /> concluded — the record</div>
+      <div className="sec-label tone-green">concluded — the record</div>
       {settled.length === 0 && <p className="sec-empty">No concluded checks yet. Every open one ends here — verdicts cast, or the clock’s −{LAPSE_PENALTY}.</p>}
       {settled.map((e, i) => <CheckRow key={`${e.pledge.id}-${e.other.id}-s${i}`} e={e} direction={direction} />)}
     </>
@@ -231,7 +251,7 @@ export default function ChecksPage() {
       <Shell>
         <div className="feed-surface">
           <div className="page-head">
-            <h1><IconRealness size={17} /> Realness checks</h1>
+            <h1>Realness checks</h1>
             <p>Who you’re holding to their word, and who’s holding you to yours. Verdicts conclude a check — and move the points.</p>
           </div>
 
@@ -240,22 +260,22 @@ export default function ChecksPage() {
               <b>Could not load checks.</b><p>{err}</p>
             </div>
           )}
-          {!checks && !err && <div className="page-pad"><div className="skel-line" /><div className="skel-line w80" /><div className="skel-line w60" /></div>}
+          {!checks && !err && <div><div className="skel-line" /><div className="skel-line w80" /><div className="skel-line w60" /></div>}
 
           {checks && (
             <Tabs.Root defaultValue="byMe">
-              <Tabs.List className="composer-tabs" aria-label="Check direction">
-                <Tabs.Trigger value="byMe" className="composer-tab">
+              <Tabs.List className="page-tabs" aria-label="Check direction">
+                <Tabs.Trigger value="byMe" className="page-tab">
                   You’re checking {checks.byMe.length > 0 && <span className="tab-n">{checks.byMe.length}</span>}
                 </Tabs.Trigger>
-                <Tabs.Trigger value="onMe" className="composer-tab">
+                <Tabs.Trigger value="onMe" className="page-tab">
                   Checking you {checks.onMe.length > 0 && <span className="tab-n">{checks.onMe.length}</span>}
                 </Tabs.Trigger>
               </Tabs.List>
-              <Tabs.Content value="byMe" className="page-pad">
+              <Tabs.Content value="byMe">
                 <Section entries={checks.byMe} direction="byMe" onChanged={reload} />
               </Tabs.Content>
-              <Tabs.Content value="onMe" className="page-pad">
+              <Tabs.Content value="onMe">
                 <Section entries={checks.onMe} direction="onMe" onChanged={reload} />
               </Tabs.Content>
             </Tabs.Root>

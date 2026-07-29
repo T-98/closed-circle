@@ -1,5 +1,7 @@
 'use client';
-/* Post permalink — where notifications land. Thread opens ready to read. */
+/* Post permalink. A concluded pledge is the product's trophy — this page
+   gives it a frame: lit green container, the CONCLUDED banner, and the
+   closing line of the record. Everything else renders as a normal post. */
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -7,12 +9,11 @@ import AppNav from '@/components/AppNav';
 import Shell from '@/components/Shell';
 import PostCard from '@/components/PostCard';
 import { getPost, getUser, myProfile } from '@/lib/data';
-import { Post, Profile } from '@/lib/types';
+import { Post, Profile, pledgeStatus } from '@/lib/types';
 
 export default function PostPage() {
   const { id } = useParams<{ id: string }>();
   const [me, setMe] = useState<Profile | null>(null);
-  /* undefined = loading, null = gone */
   const [post, setPost] = useState<Post | null | undefined>(undefined);
   const router = useRouter();
 
@@ -30,6 +31,14 @@ export default function PostPage() {
     });
   }, [router, load]);
 
+  const concluded = post && post.kind === 'pledge' && pledgeStatus(post) === 'delivered';
+  const net = post ? post.verdictUp - post.verdictDown : 0;
+
+  const card = post && (
+    <PostCard key={post.id} post={post} canInteract={!!me} meId={me?.id ?? null}
+      onChanged={load} openThreadInitially />
+  );
+
   return (
     <>
       <AppNav />
@@ -40,23 +49,33 @@ export default function PostPage() {
           </div>
 
           {post === undefined && (
-            <div className="post skel-post" aria-hidden="true">
+            <div className="skel-post" aria-hidden="true">
               <div className="post-head"><div className="skel-av" /><div style={{ flex: 1 }}><div className="skel-line w40" /><div className="skel-line w25" /></div></div>
-              <div style={{ padding: '14px 18px 18px' }}><div className="skel-line" /><div className="skel-line w80" /></div>
+              <div style={{ padding: '14px 0 4px' }}><div className="skel-line" /><div className="skel-line w80" /></div>
             </div>
           )}
 
           {post === null && (
-            <div className="empty" style={{ border: 'none' }}>
+            <div className="empty">
+              <div className="empty-kicker">nothing at this address</div>
               <h3>This post is gone.</h3>
               <p>Deleted, or never existed. The feed remembers what matters.</p>
             </div>
           )}
 
-          {post && (
-            <PostCard key={post.id} post={post} canInteract={!!me} meId={me?.id ?? null}
-              onChanged={load} openThreadInitially />
+          {post && concluded && (
+            <div className="trophy">
+              <div className="trophy-banner">
+                <div className="tb-kicker">concluded · proof delivered · net {net >= 0 ? `+${net}` : net}</div>
+              </div>
+              {card}
+              <div className="trophy-foot">
+                {post.verdictUp} said real · {post.verdictDown} said not it · the record is closed
+              </div>
+            </div>
           )}
+
+          {post && !concluded && card}
         </div>
       </Shell>
     </>

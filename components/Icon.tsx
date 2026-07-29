@@ -1,9 +1,25 @@
-/* Iconography — hand-drawn 1.6px-stroke set in the site's schematic language. */
+/* Iconography — the existing hand-drawn set, normalised.
+   Every icon: 20x20 box, 1.6 stroke, round caps and joins, secondary
+   detail carried by strokeOpacity rather than a thinner stroke.
+   The seven reaction glyphs were text characters in the redesign
+   prototype; here they are the real set at the same optical weight
+   as the interface icons. Drop-in replacement for components/Icon.tsx —
+   the exports and signatures are unchanged, so no call sites move.
+   NEW exports at the bottom: IconSeal (the realness mark used in the
+   receipts header and the Real verdict) and IconClock. */
 import { ReactionKind } from '@/lib/types';
 
-const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+const P = {
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.6,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+} as const;
 
-export function IconComment({ size = 16 }: { size?: number }) {
+type S = { size?: number };
+
+export function IconComment({ size = 16 }: S) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
       <path d="M3 4.5 h14 v9 h-8 l-3.5 3 v-3 H3 Z" />
@@ -13,7 +29,7 @@ export function IconComment({ size = 16 }: { size?: number }) {
   );
 }
 
-export function IconImage({ size = 17 }: { size?: number }) {
+export function IconImage({ size = 17 }: S) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
       <rect x="3" y="3.5" width="14" height="13" rx="2.5" />
@@ -23,7 +39,7 @@ export function IconImage({ size = 17 }: { size?: number }) {
   );
 }
 
-export function IconSend({ size = 15 }: { size?: number }) {
+export function IconSend({ size = 15 }: S) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
       <path d="M3 10 L17 3.5 L13 16.5 L10.2 11 L3 10 Z" />
@@ -32,7 +48,7 @@ export function IconSend({ size = 15 }: { size?: number }) {
   );
 }
 
-export function IconSignOut({ size = 16 }: { size?: number }) {
+export function IconSignOut({ size = 16 }: S) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
       <path d="M8 3.5 H4.5 v13 H8" />
@@ -42,7 +58,7 @@ export function IconSignOut({ size = 16 }: { size?: number }) {
   );
 }
 
-export function IconEdit({ size = 15 }: { size?: number }) {
+export function IconEdit({ size = 15 }: S) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
       <path d="M4 16 l1 -3.6 L13.6 3.8 a1.7 1.7 0 0 1 2.5 2.5 L7.5 15 Z" />
@@ -50,15 +66,16 @@ export function IconEdit({ size = 15 }: { size?: number }) {
   );
 }
 
-export function IconX({ size = 14 }: { size?: number }) {
+export function IconX({ size = 14 }: S) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
-      <line x1="5" y1="5" x2="15" y2="15" /><line x1="15" y1="5" x2="5" y2="15" />
+      <line x1="5" y1="5" x2="15" y2="15" />
+      <line x1="15" y1="5" x2="5" y2="15" />
     </svg>
   );
 }
 
-export function IconReact({ size = 15 }: { size?: number }) {
+export function IconReact({ size = 15 }: S) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
       <circle cx="10" cy="10" r="7.2" />
@@ -69,7 +86,7 @@ export function IconReact({ size = 15 }: { size?: number }) {
   );
 }
 
-export function IconBell({ size = 16 }: { size?: number }) {
+export function IconBell({ size = 16 }: S) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
       <path d="M10 3 a4.6 4.6 0 0 1 4.6 4.6 v3.2 l1.6 2.7 H3.8 l1.6 -2.7 v-3.2 A4.6 4.6 0 0 1 10 3 Z" />
@@ -78,7 +95,7 @@ export function IconBell({ size = 16 }: { size?: number }) {
   );
 }
 
-export function IconEye({ size = 16 }: { size?: number }) {
+export function IconEye({ size = 16 }: S) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
       <path d="M2.5 10 C4.5 6.2 7 4.5 10 4.5 s5.5 1.7 7.5 5.5 c-2 3.8 -4.5 5.5 -7.5 5.5 s-5.5 -1.7 -7.5 -5.5 Z" />
@@ -87,21 +104,38 @@ export function IconEye({ size = 16 }: { size?: number }) {
   );
 }
 
-/* ---------- realness seal ----------
-   The realness point: a notched seal around one honest heartbeat.
-   Earned when the circle verifies you did what you said. */
-export function IconRealness({ size = 15 }: { size?: number }) {
+/* ---------- the realness mark ----------
+   A notched seal around one honest heartbeat. Used three ways:
+   the THE RECEIPTS header, the "Real" verdict chip, and anywhere the
+   score needs a mark rather than the full <Seal /> component. */
+export function IconRealness({ size = 15 }: S) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
       <circle cx="10" cy="10" r="7.6" strokeDasharray="3.2 2.2" />
-      <path d="M5.5 10.5 h2.2 l1.2 -3.2 l1.9 6 l1.3 -2.8 h2.4" strokeWidth={1.5} />
+      <path d="M5.5 10.5 h2.2 l1.2 -3.2 l1.9 6 l1.3 -2.8 h2.4" />
+    </svg>
+  );
+}
+export { IconRealness as IconSeal };
+
+/* NEW — the pledge clock. Pairs with the pulsing dot on .s-open. */
+export function IconClock({ size = 15 }: S) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
+      <circle cx="10" cy="10" r="7.2" />
+      <path d="M10 5.6 V10 l3 1.8" />
     </svg>
   );
 }
 
-/* ---------- reaction glyphs ---------- */
-/* respect: the nod — two raised chevrons        real: the level — a plumb line hitting center
-   felt: the pulse — one honest heartbeat        ship: the vector — up and to the right, grounded */
+/* ---------- reaction glyphs ----------
+   respect: the nod — two raised chevrons
+   real:    the level — a plumb line hitting center
+   felt:    the pulse — one honest heartbeat
+   ship:    the vector — up and to the right, grounded
+   cap:     the hat itself
+   cope:    the downward spiral
+   cooked:  steam off the pan                                      */
 export function ReactionIcon({ kind, size = 15 }: { kind: ReactionKind; size?: number }) {
   switch (kind) {
     case 'respect':
@@ -115,8 +149,8 @@ export function ReactionIcon({ kind, size = 15 }: { kind: ReactionKind; size?: n
       return (
         <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
           <circle cx="10" cy="10" r="6.7" />
-          <circle cx="10" cy="10" r="2.6" strokeOpacity="0.6" />
           <line x1="10" y1="1.8" x2="10" y2="5.2" />
+          <circle cx="10" cy="10" r="2.6" strokeOpacity="0.6" />
         </svg>
       );
     case 'felt':
@@ -132,9 +166,6 @@ export function ReactionIcon({ kind, size = 15 }: { kind: ReactionKind; size?: n
           <line x1="5.5" y1="16" x2="14.5" y2="16" strokeOpacity="0.55" />
         </svg>
       );
-    /* the roast section —
-       cap: the hat itself           cope: the downward spiral
-       cooked: steam off the pan */
     case 'cap':
       return (
         <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
@@ -146,7 +177,7 @@ export function ReactionIcon({ kind, size = 15 }: { kind: ReactionKind; size?: n
     case 'cope':
       return (
         <svg width={size} height={size} viewBox="0 0 20 20" {...P}>
-          <path d="M10 10 m0 -0.5 a1.8 1.8 0 0 1 1.8 1.8 a3 3 0 0 1 -3 3 a4.6 4.6 0 0 1 -4.6 -4.6 a6.2 6.2 0 0 1 6.2 -6.2 a7 7 0 0 1 6.6 4.7" />
+          <path d="M10 9.5 a1.8 1.8 0 0 1 1.8 1.8 a3 3 0 0 1 -3 3 a4.6 4.6 0 0 1 -4.6 -4.6 a6.2 6.2 0 0 1 6.2 -6.2 a7 7 0 0 1 6.6 4.7" />
         </svg>
       );
     case 'cooked':
@@ -161,7 +192,7 @@ export function ReactionIcon({ kind, size = 15 }: { kind: ReactionKind; size?: n
   }
 }
 
-/* ---------- provider marks (mono, on-theme) ---------- */
+/* ---------- provider marks (mono, on-theme) — kept from v1 ---------- */
 export function ProviderIcon({ provider }: { provider: 'google' | 'apple' | 'twitter' | 'linkedin_oidc' }) {
   const common = { width: 18, height: 18, viewBox: '0 0 24 24' };
   switch (provider) {

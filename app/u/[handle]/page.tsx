@@ -1,143 +1,207 @@
 'use client';
-import { use, useEffect, useRef, useState } from 'react';
+/* Profile — a founder's track record. Cover, the 92px seal, tier pill,
+   then three cards: realness history, the ledger, and what they're on
+   the hook for right now. */
+import { useCallback, useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
 import AppNav from '@/components/AppNav';
 import Shell from '@/components/Shell';
 import PostCard from '@/components/PostCard';
-import { IconEdit, IconImage } from '@/components/Icon';
-import { myProfile, postsByAuthor, profileByHandle, updateProfile, uploadImage } from '@/lib/data';
-import { Post, Profile, realnessLabel } from '@/lib/types';
-import { IconRealness } from '@/components/Icon';
+import { Seal, tierOf } from '@/components/Seal';
+import { IconEdit } from '@/components/Icon';
+import { getUser, myChecks, myProfile, postsByAuthor, profileByHandle, updateProfile } from '@/lib/data';
+import { LAPSE_PENALTY, Post, Profile, pledgeStatus, timeLeft } from '@/lib/types';
+import { toast } from 'sonner';
 
-export default function ProfilePage({ params }: { params: Promise<{ handle: string }> }) {
-  const { handle } = use(params);
+/* 14 weekly buckets of realness movement, derived from the record */
+function history(posts: Post[]): { weeks: number[]; net: number } {
+  const weeks = Array.from({ length: 14 }, () => 0);
+  const now = Date.now();
+  const bucket = (iso: string) => 13 - Math.floor((now - new Date(iso).getTime()) / (7 * 24 * 3.6e6));
+  let net = 0;
+  for (const p of posts) {
+    if (p.kind !== 'pledge') continue;
+    const st = pledgeStatus(p);
+    if (st === 'delivered' && p.proof_at) {
+      const d = p.verdictUp - p.verdictDown;
+      net += d;
+      const b = bucket(p.proof_at);
+      if (b >= 0 && b < 14) weeks[b] += d;
+    }
+    if (st === 'lapsed' && p.deadline) {
+      net -= LAPSE_PENALTY;
+      const b = bucket(p.deadline);
+      if (b >= 0 && b < 14) weeks[b] -= LAPSE_PENALTY;
+    }
+  }
+  return { weeks, net };
+}
+
+export default function ProfilePage() {
+  const { handle } = useParams<{ handle: string }>();
   const [prof, setProf] = useState<Profile | null>(null);
-  const [me, setMe] = useState<Profile | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
+  const [meId, setMeId] = useState<string | null>(null);
+  const [checksTaken, setChecksTaken] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
-  const [missing, setMissing] = useState(false);
+  const [form, setForm] = useState({ name: '', handle: '', headline: '', bio: '' });
+  const [saving, setSaving] = useState(false);
+  const router = useRouter();
+
+  const load = useCallback(async () => {
+    const p = await profileByHandle(String(handle));
+    if (!p) { router.replace('/feed'); return; }
+    setProf(p);
+    setForm({ name: p.name, handle: p.handle, headline: p.headline, bio: p.bio });
+    setPosts(await postsByAuthor(p.handle));
+  }, [handle, router]);
 
   useEffect(() => {
-    void profileByHandle(handle).then((p) => { setProf(p); if (!p) setMissing(true); });
-    void myProfile().then(setMe);
-    void postsByAuthor(handle).then(setPosts);
-  }, [handle]);
+    void getUser().then(async (u) => {
+      if (!u) { router.replace('/'); return; }
+      setMeId(u.id);
+      await load();
+    });
+  }, [router, load]);
 
-  const isMe = !!me && !!prof && me.id === prof.id;
+  const isMe = !!prof && prof.id === meId;
+
+  useEffect(() => {
+    if (isMe) void myChecks().then((c) => setChecksTaken(c.byMe.length)).catch(() => undefined);
+  }, [isMe]);
+
+  async function save() {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await updateProfile({ name: form.name.trim(), handle: form.handle.trim().toLowerCase(), headline: form.headline.trim(), bio: form.bio.trim() });
+      toast('Saved. The record is updated.');
+      setEditing(false);
+      if (form.handle.trim().toLowerCase() !== prof?.handle) {
+        router.replace(`/u/${form.handle.trim().toLowerCase()}`);
+      } else {
+        await load();
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not save.');
+    } finally { setSaving(false); }
+  }
+
+  if (!prof) {
+    return (
+      <><AppNav /><Shell><div><div className="skel-line" /><div className="skel-line w60" /></div></Shell></>
+    );
+  }
+
+  const tier = tierOf(prof.realness ?? 0);
+  const pledges = posts.filter((p) => p.kind === 'pledge');
+  const delivered = pledges.filter((p) => pledgeStatus(p) === 'delivered').length;
+  const lapsed = pledges.filter((p) => pledgeStatus(p) === 'lapsed').length;
+  const checksReceived = pledges.reduce((a, p) => a + p.checkCount, 0);
+  const hook = pledges.find((p) => pledgeStatus(p) === 'open') ?? null;
+  const { weeks, net } = history(posts);
+  const maxAbs = Math.max(1, ...weeks.map((w) => Math.abs(w)));
+  const hookPct = hook && hook.deadline
+    ? Math.round(Math.min(1, Math.max(0.02, (Date.now() - new Date(hook.created_at).getTime()) / (new Date(hook.deadline).getTime() - new Date(hook.created_at).getTime()))) * 100)
+    : 0;
 
   return (
     <>
       <AppNav />
-      {missing && (
-        <main className="app-main">
-          <div className="empty"><h3>No such seat.</h3><p>This handle isn&rsquo;t in the circle.</p></div>
-        </main>
-      )}
-      {prof && (
-        <>
+      <Shell>
+        <div>
           <div className="profile-cover">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={prof.cover_url || '/assets/default-cover.svg'} alt="" />
+            {prof.cover_url && !prof.cover_url.includes('default-cover') && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img src={prof.cover_url} alt="" />
+            )}
           </div>
-          <div className="profile-head">
-            <div className="profile-avatar">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={prof.avatar_url || '/assets/avatar-a1.svg'} alt={prof.name} />
+          <div className="profile-headbox">
+            <div className="profile-seal-row">
+              <Seal realness={prof.realness ?? 0} size={92} />
+              {isMe && (
+                <button className="btn btn-secondary btn-sm" onClick={() => setEditing((e) => !e)}>
+                  <IconEdit /> {editing ? 'Close' : 'Edit'}
+                </button>
+              )}
             </div>
             <div className="profile-name-row">
-              <div>
-                <div className="profile-name">{prof.name}</div>
-                <div className="profile-headline">{prof.headline}</div>
-              </div>
-              <div className="profile-badges">
-                <span className={`profile-seat realness${(prof.realness ?? 0) < 0 ? ' neg' : ''}`} title="Realness: verified follow-through, awarded by the circle">
-                  <IconRealness /> <b>{prof.realness ?? 0}</b> realness{realnessLabel(prof.realness ?? 0) ? <em> · {realnessLabel(prof.realness ?? 0)}</em> : null}
-                </span>
-                <span className="profile-seat">seat <b>{String(prof.seat_no).padStart(3, '0')}</b>/500</span>
-                {isMe && (
-                  <button className="btn btn-secondary" style={{ padding: '7px 16px', fontSize: 13 }} onClick={() => setEditing((e) => !e)}>
-                    <IconEdit /> {editing ? 'Close' : 'Edit'}
-                  </button>
-                )}
-              </div>
+              <span className="profile-name">{prof.name}</span>
+              <span className="tier-pill" style={{ '--tier-c': tier.color } as React.CSSProperties}>{tier.name}</span>
             </div>
-            {!editing && <p className="profile-bio">{prof.bio}</p>}
-            {editing && isMe && (
-              <EditForm prof={prof} onSaved={(p) => { setProf(p); setMe(p); setEditing(false); }} />
+            <div className="profile-meta">
+              <b>{prof.headline || 'Founder'}</b> · seat {String(prof.seat_no).padStart(3, '0')}/500 · joined the pilot
+            </div>
+            {!editing && prof.bio && <p className="profile-bio">{prof.bio}</p>}
+
+            {editing && (
+              <div className="edit-grid">
+                <div className="field"><label>name</label>
+                  <input type="text" value={form.name} maxLength={60} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+                <div className="field"><label>handle</label>
+                  <input type="text" value={form.handle} maxLength={30} onChange={(e) => setForm({ ...form, handle: e.target.value })} />
+                  <div className="sub">lowercase letters, numbers, dashes.</div></div>
+                <div className="field"><label>headline</label>
+                  <input type="text" value={form.headline} maxLength={80} onChange={(e) => setForm({ ...form, headline: e.target.value })} /></div>
+                <div className="field"><label>bio</label>
+                  <textarea value={form.bio} maxLength={400} onChange={(e) => setForm({ ...form, bio: e.target.value })} /></div>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <button className="btn btn-primary btn-sm" disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</button>
+                  <button className="btn-ghost" onClick={() => setEditing(false)}>cancel</button>
+                </div>
+              </div>
             )}
-            <div className="profile-posts-label">Posts · {posts.length}</div>
           </div>
-          <main className="app-main" style={{ paddingTop: 0 }}>
-            <div className="feed-surface">
-            {posts.map((p) => <PostCard key={p.id} post={p} canInteract={!!me} meId={me?.id ?? null} onChanged={() => void postsByAuthor(handle).then(setPosts)} />)}
-            {posts.length === 0 && (
-              <div className="empty">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/assets/empty-feed.svg" alt="" />
-                <h3>Nothing posted yet.</h3>
-                <p>{isMe ? 'Your seat, your story. Start with today.' : 'They&rsquo;re listening for now.'}</p>
+
+          {/* ---------- the track record ---------- */}
+          <div className="track-grid">
+            <div className="track-card">
+              <div className="track-head">realness history</div>
+              <div className="hist-bars" aria-label="realness movement, 14 weeks">
+                {weeks.map((w, i) => (
+                  <i key={i}
+                    className={w > 0 ? 'up' : w < 0 ? 'down' : 'zero'}
+                    style={{ height: `${w === 0 ? 6 : Math.max(14, Math.round((Math.abs(w) / maxAbs) * 100))}%` }} />
+                ))}
               </div>
-            )}
+              <div className="hist-foot">
+                <span>14 weeks</span>
+                <b className={net < 0 ? 'neg' : 'pos'}>{net >= 0 ? `+${net}` : net} net</b>
+              </div>
             </div>
-          </main>
-        </>
-      )}
+
+            <div className="track-card">
+              <div className="track-head">the ledger</div>
+              <div className="ledger-row"><span className="ledger-num g">{delivered}</span><span className="ledger-label">pledges delivered on time</span></div>
+              <div className="ledger-row"><span className="ledger-num r">{lapsed}</span><span className="ledger-label">lapsed — the clock won</span></div>
+              {isMe && checksTaken !== null
+                ? <div className="ledger-row"><span className="ledger-num b">{checksTaken}</span><span className="ledger-label">checks taken on other people</span></div>
+                : <div className="ledger-row"><span className="ledger-num b">{checksReceived}</span><span className="ledger-label">checks received on pledges</span></div>}
+            </div>
+
+            <div className={`track-card${hook ? ' hook' : ''}`}>
+              <div className="track-head">on the hook now</div>
+              {hook ? (
+                <>
+                  <div className="hook-body">{hook.body.length > 90 ? hook.body.slice(0, 90) + '…' : hook.body}</div>
+                  <div className="hook-line">
+                    {hook.deadline ? timeLeft(hook.deadline) : ''} · {hook.checkCount} checking
+                  </div>
+                  <div className="hook-bar"><i style={{ width: `${hookPct}%` }} /></div>
+                </>
+              ) : (
+                <p className="hook-none">Nothing on the clock. {isMe ? 'Suspicious. Pledge something.' : 'The record rests.'}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="profile-posts-label">posts · {posts.length}</div>
+          <div className="feed-surface">
+            {posts.map((p) => <PostCard key={p.id} post={p} canInteract={!!meId} meId={meId} onChanged={() => void load()} />)}
+            {posts.length === 0 && <p className="sec-empty" style={{ padding: '14px 0' }}>Nothing on the record yet.</p>}
+          </div>
+        </div>
+      </Shell>
     </>
-  );
-}
-
-function EditForm({ prof, onSaved }: { prof: Profile; onSaved: (p: Profile) => void }) {
-  const [name, setName] = useState(prof.name);
-  const [headline, setHeadline] = useState(prof.headline);
-  const [bio, setBio] = useState(prof.bio);
-  const [avatarUrl, setAvatarUrl] = useState(prof.avatar_url);
-  const [coverUrl, setCoverUrl] = useState(prof.cover_url);
-  const [busy, setBusy] = useState(false);
-  const avatarRef = useRef<HTMLInputElement>(null);
-  const coverRef = useRef<HTMLInputElement>(null);
-
-  async function onFile(f: File | undefined, kind: 'avatar' | 'cover') {
-    if (!f || !f.type.startsWith('image/')) return;
-    const url = await uploadImage(f, kind);
-    if (kind === 'avatar') setAvatarUrl(url); else setCoverUrl(url);
-  }
-
-  async function save() {
-    setBusy(true);
-    try {
-      const p = await updateProfile({
-        name: name.trim() || prof.name,
-        headline: headline.trim(),
-        bio: bio.trim(),
-        avatar_url: avatarUrl,
-        cover_url: coverUrl,
-      });
-      if (p) onSaved(p);
-    } finally { setBusy(false); }
-  }
-
-  return (
-    <div className="edit-grid" style={{ maxWidth: 560 }}>
-      <div className="field">
-        <label htmlFor="pf-name">Name</label>
-        <input id="pf-name" type="text" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
-      </div>
-      <div className="field">
-        <label htmlFor="pf-headline">Headline</label>
-        <input id="pf-headline" type="text" value={headline} onChange={(e) => setHeadline(e.target.value)} maxLength={80} placeholder="Founder · what you're building" />
-      </div>
-      <div className="field">
-        <label htmlFor="pf-bio">Description</label>
-        <textarea id="pf-bio" value={bio} onChange={(e) => setBio(e.target.value)} maxLength={400} placeholder="The honest version." />
-      </div>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <input ref={avatarRef} type="file" accept="image/*" hidden onChange={(e) => void onFile(e.target.files?.[0], 'avatar')} />
-        <input ref={coverRef} type="file" accept="image/*" hidden onChange={(e) => void onFile(e.target.files?.[0], 'cover')} />
-        <button className="btn btn-secondary" style={{ fontSize: 13 }} onClick={() => avatarRef.current?.click()}><IconImage /> Change photo</button>
-        <button className="btn btn-secondary" style={{ fontSize: 13 }} onClick={() => coverRef.current?.click()}><IconImage /> Change cover</button>
-        <button className="btn btn-primary" style={{ marginLeft: 'auto' }} disabled={busy} onClick={() => void save()}>
-          {busy ? 'Saving…' : 'Save profile'}
-        </button>
-      </div>
-    </div>
   );
 }

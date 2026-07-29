@@ -5,25 +5,26 @@ import { toast } from 'sonner';
 import { addComment, getComments, getReactors, setReaction } from '@/lib/data';
 import { Comment, Post, REACTION_HINTS, REACTION_KINDS, REACTION_LABELS, ReactionKind, Reactor, COMMENT_MAX, timeAgo } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { IconComment, IconReact, IconRealness, ReactionIcon } from './Icon';
-import { Avatar, Lightbox, Pop, Tip } from './primitives';
+import { IconComment, IconReact, ReactionIcon } from './Icon';
+import { Seal, tierOf } from './Seal';
+import { Lightbox, Pop } from './primitives';
 import PledgeBlock from './PledgeBlock';
 
-/* ---- the who-reacted panel (facebook style) ---- */
+/* ---- the who-reacted panel ---- */
 function ReactorsPanel({ postId }: { postId: string }) {
   const [rows, setRows] = useState<Reactor[] | null>(null);
   useEffect(() => { void getReactors(postId).then(setRows); }, [postId]);
   return (
     <div className="rxn-panel">
-      <div className="rxn-panel-head">reactions</div>
+      <div className="rxn-panel-head">reactions · logged, not counted</div>
       {rows === null && <div className="skel-line" style={{ margin: '8px 10px' }} />}
       {rows?.length === 0 && <div className="rxn-empty">Nobody yet.</div>}
       {rows?.map((r) => (
         <Link key={r.profile.id} href={`/u/${r.profile.handle}`} className="rxn-row">
-          <Avatar src={r.profile.avatar_url} name={r.profile.name} size={28} />
+          <Seal realness={r.profile.realness ?? 0} size={26} />
           <b>{r.profile.name}</b>
           <span className="rxn-row-kinds">
-            {r.kinds.map((k) => <i key={k} className={`rxn-glyph k-${k}`} title={REACTION_LABELS[k]}><ReactionIcon kind={k} size={12} /></i>)}
+            {r.kinds.map((k) => <i key={k} className={`rxn-glyph k-${k}`} title={REACTION_LABELS[k]}><ReactionIcon kind={k} size={11} /></i>)}
           </span>
         </Link>
       ))}
@@ -33,7 +34,6 @@ function ReactorsPanel({ postId }: { postId: string }) {
 
 export default function PostCard({ post, canInteract, meId = null, onChanged, openThreadInitially = false }: { post: Post; canInteract: boolean; meId?: string | null; onChanged?: () => void; openThreadInitially?: boolean }) {
   const [reactions, setReactions] = useState(post.reactions);
-  /* one reaction per member per post — no engagement farming */
   const [mine, setMine] = useState<ReactionKind | null>(post.myReactions[0] ?? null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [openThread, setOpenThread] = useState(openThreadInitially);
@@ -42,11 +42,20 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
   const [draft, setDraft] = useState('');
   const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const [busy, setBusy] = useState(false);
+  /* the ±N moment: delta float + seal pulse when a verdict lands here */
+  const [delta, setDelta] = useState<number | null>(null);
+  const [pulse, setPulse] = useState(false);
+
+  function onScoreEvent(d: number) {
+    setDelta(d); setPulse(true);
+    setTimeout(() => setDelta(null), 1500);
+    setTimeout(() => setPulse(false), 520);
+  }
 
   async function onReact(kind: ReactionKind) {
     if (!canInteract) return;
     const prev = mine;
-    const next = prev === kind ? null : kind;      // same again = remove, new = swap
+    const next = prev === kind ? null : kind;
     setMine(next);
     setReactions((r) => {
       const out = { ...r };
@@ -54,6 +63,7 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
       if (next) out[next] = out[next] + 1;
       return out;
     });
+    if (next) toast('Logged, not counted — reactions move nothing.');
     try {
       await setReaction(post.id, kind, prev);
     } catch (e) {
@@ -68,7 +78,6 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
     if (!comments) setComments(await getComments(post.id));
   }
 
-  /* permalink pages land with the thread already open */
   useEffect(() => {
     if (openThreadInitially && comments === null) {
       void getComments(post.id).then(setComments);
@@ -92,36 +101,39 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
   const roots = (comments || []).filter((c) => !c.parent_id);
   const childrenOf = (id: string) => (comments || []).filter((c) => c.parent_id === id);
 
-  /* the summary cluster: unique glyphs present, busiest first */
   const total = REACTION_KINDS.reduce((a, k) => a + reactions[k], 0);
   const present = REACTION_KINDS.filter((k) => reactions[k] > 0).sort((a, b) => reactions[b] - reactions[a]);
+  const tier = tierOf((post.author.realness ?? 0) + (delta ?? 0));
 
   return (
     <article className="post">
+      {delta !== null && (
+        <span className={`delta-float ${delta > 0 ? 'pos' : 'neg'}`}>{delta > 0 ? `+${delta}` : delta}</span>
+      )}
       <div className="post-head">
         <Link href={`/u/${post.author.handle}`} aria-label={post.author.name}>
-          <Avatar src={post.author.avatar_url} name={post.author.name} size={40} ring={(post.author.realness ?? 0) >= 20} />
+          <Seal realness={post.author.realness ?? 0} size={40} pulse={pulse} />
         </Link>
         <div className="post-who">
           <div className="post-topline">
             <span className="post-name"><Link href={`/u/${post.author.handle}`}>{post.author.name}</Link></span>
             <span className="post-headline">{post.author.headline}</span>
+            {post.whyRanked === 'verdict' && <span className="why-chip w-verdict">needs your verdict</span>}
+            {post.whyRanked === 'closing' && <span className="why-chip w-closing">closing soon</span>}
           </div>
           <div className="post-meta">
             <span className="seat">seat {String(post.author.seat_no).padStart(3, '0')}</span>
-            <Tip label={`${post.author.realness ?? 0} realness — verified follow-through`}>
-              <span className={`meta-realness${(post.author.realness ?? 0) < 0 ? ' neg' : ''}`}>
-                <IconRealness size={11} /> {post.author.realness ?? 0}
-              </span>
-            </Tip>
+            <span className="dot-sep">·</span>
+            <span className="tier-tok" style={{ '--tier-c': tier.color } as React.CSSProperties}>{tier.name}</span>
+            <span className="dot-sep">·</span>
             <span className="post-time">{timeAgo(post.created_at)}</span>
-            {post.whyRanked === 'verdict' && <span className="why-chip w-verdict">needs your verdict</span>}
-            {post.whyRanked === 'closing' && <span className="why-chip w-closing">closing soon</span>}
           </div>
         </div>
       </div>
 
-      {post.kind === 'pledge' && <PledgeBlock post={post} meId={meId} onChanged={onChanged || (() => undefined)} />}
+      {post.kind === 'pledge' && (
+        <PledgeBlock post={post} meId={meId} onChanged={onChanged || (() => undefined)} onScoreEvent={onScoreEvent} />
+      )}
 
       <div className="post-body">{post.body}</div>
 
@@ -135,12 +147,11 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
       )}
 
       <div className="post-foot">
-        {/* glyph summary — click to see who, with what */}
         {total > 0 && (
           <Pop align="start" trigger={
             <button className="rxn-summary" aria-label="See who reacted">
               <span className="rxn-cluster">
-                {present.map((k) => <i key={k} className={`rxn-glyph k-${k}`}><ReactionIcon kind={k} size={12} /></i>)}
+                {present.map((k) => <i key={k} className={`rxn-glyph k-${k}`}><ReactionIcon kind={k} size={11} /></i>)}
               </span>
               <b>{total}</b>
             </button>
@@ -149,7 +160,6 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
           </Pop>
         )}
 
-        {/* one button, seven feelings */}
         {canInteract && (
           <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
             <PopoverTrigger asChild>
@@ -160,15 +170,18 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
             </PopoverTrigger>
             <PopoverContent side="top" align="start" collisionPadding={12} className="w-auto p-0">
               <div className="rxn-picker" role="group" aria-label="Pick a reaction">
-                {REACTION_KINDS.map((k) => (
-                  <button key={k} title={REACTION_HINTS[k]}
-                    className={`rxn-opt k-${k}${mine === k ? ' on' : ''}`}
-                    onClick={() => { void onReact(k); setPickerOpen(false); }}
-                    aria-pressed={mine === k}>
-                    <ReactionIcon kind={k} size={18} />
-                    <span>{REACTION_LABELS[k]}</span>
-                  </button>
-                ))}
+                <div className="rxn-picker-kicker">friends don&rsquo;t only clap</div>
+                <div className="rxn-picker-grid">
+                  {REACTION_KINDS.map((k) => (
+                    <button key={k} title={REACTION_HINTS[k]}
+                      className={`rxn-opt k-${k}${mine === k ? ' on' : ''}`}
+                      onClick={() => { void onReact(k); setPickerOpen(false); }}
+                      aria-pressed={mine === k}>
+                      <ReactionIcon kind={k} size={17} />
+                      <span>{REACTION_LABELS[k]}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             </PopoverContent>
           </Popover>
@@ -216,7 +229,7 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
 function CommentRow({ c, reply, onReply }: { c: Comment; reply?: boolean; onReply?: () => void }) {
   return (
     <div className={`comment${reply ? ' reply' : ''}`}>
-      <Avatar src={c.author.avatar_url} name={c.author.name} size={30} />
+      <Seal realness={c.author.realness ?? 0} size={26} />
       <div className="comment-main">
         <div className="comment-head">
           <span className="comment-name">{c.author.name}</span>

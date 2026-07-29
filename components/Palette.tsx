@@ -27,6 +27,7 @@ export default function Palette({ myHandle }: { myHandle?: string | null }) {
     <div className="pal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
       <Command className="pal" label="Command palette" loop>
         <div className="pal-head">
+          <span className="pal-caret">▍</span>
           <Command.Input className="pal-input" placeholder="Type a command…" autoFocus />
           <kbd>esc</kbd>
         </div>
