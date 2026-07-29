@@ -1133,6 +1133,68 @@ kbd {
 .demo-score i { font-style: normal; font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--fg-faint); }
 .demo-note { font-family: var(--font-mono); font-size: 10.5px; color: var(--fg-ghost); margin-top: 16px; line-height: 1.6; }
 
+/* ============================================================
+   "The room, right now" — the ambient marquee on the landing page.
+   Bounded and masked so it reads as a glimpse, not a broken feed.
+   ============================================================ */
+.room { position: relative; padding: 78px 0 86px; border-top: 1px solid var(--border-hair); overflow: hidden; }
+.room::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(82, 168, 255, 0.055), transparent 70%);
+}
+.room-head { position: relative; z-index: 2; text-align: center; margin-bottom: 34px; }
+.room-head .kicker {
+  display: inline-flex; align-items: center; gap: 9px;
+  font-family: var(--font-mono); font-size: var(--mono-xs); letter-spacing: var(--mono-xs-track);
+  text-transform: uppercase; color: var(--fg-ghost); margin-bottom: 14px;
+}
+.room-head .kicker::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: cc-clock 2s ease-in-out infinite; }
+.room-head h2 { font-size: clamp(26px, 2.6vw, 34px); font-weight: 600; letter-spacing: -0.03em; color: var(--fg-strong); margin-bottom: 12px; }
+.room-head p { font-size: 15px; color: var(--fg-muted); line-height: 1.65; max-width: 470px; margin: 0 auto; }
+
+.room-glass {
+  position: relative; z-index: 1;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 26px;
+  height: 560px; overflow: hidden;
+  max-width: 1080px; margin: 0 auto; padding: 0 28px;
+  pointer-events: none; user-select: none;
+  mask-image: linear-gradient(180deg, transparent, #000 16%, #000 78%, transparent);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 16%, #000 78%, transparent);
+}
+.room-col { overflow: hidden; }
+.room-track { display: flex; flex-direction: column; }
+.room-up .room-track { animation: room-scroll 64s linear infinite; }
+.room-down .room-track { animation: room-scroll 82s linear infinite reverse; }
+@keyframes room-scroll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+
+.room-card {
+  border: 1px solid var(--border-hair); border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.018), rgba(255, 255, 255, 0.003));
+  padding: 16px 17px 14px; margin-bottom: 16px;
+  opacity: 0.62;
+}
+.room-card .post-body { font-size: 14px; padding-top: 10px; }
+.room-card .post-foot { margin-top: 12px; padding-top: 10px; }
+.room-card .proof { padding: 13px 15px; }
+.room-card .proof-body { font-size: 13.5px; }
+.room-card .proof-stamp { top: 10px; right: 12px; }
+.room-card .lapse-block { padding: 12px 15px; }
+.room-card .lapse-num { font-size: 22px; }
+.room-card .pledge-strip { font-size: 11px; }
+
+.room-foot {
+  position: relative; z-index: 2; text-align: center; margin-top: 30px;
+  font-family: var(--font-mono); font-size: 11px; color: var(--fg-ghost);
+}
+
+@media (max-width: 860px) {
+  .room-glass { grid-template-columns: 1fr; height: 460px; }
+  .room-col:last-child { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-up .room-track, .room-down .room-track { animation: none !important; }
+}
+
 /* house rules */
 .rules { padding: 80px 0 70px; border-top: 1px solid var(--border-hair); }
 .rules-head { font-family: var(--font-mono); font-size: var(--mono-xs); letter-spacing: var(--mono-xs-track); text-transform: uppercase; color: var(--fg-ghost); margin-bottom: 28px; }

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { DEMO_MODE, getUser, myProfile, seatStats, signIn } from '@/lib/data';
 import { SeatStats } from '@/lib/types';
 import { Seal } from '@/components/Seal';
+import RoomPreview from '@/components/RoomPreview';
 import { IconEye, IconRealness } from '@/components/Icon';
 
 const RULES = [
@@ -211,6 +212,20 @@ export default function Landing() {
             <p className="demo-note">the ring fills toward the next tier. it empties too.</p>
           </div>
         </div>
+      </section>
+
+      {/* ---------- the room, right now ---------- */}
+      <section className="room">
+        <div className="container room-head">
+          <span className="kicker">the room, right now</span>
+          <h2>This is what it looks like inside.</h2>
+          <p>
+            Four hundred and fifty-nine seats are still open. These are the people
+            already at the table — and what they said today.
+          </p>
+        </div>
+        <RoomPreview />
+        <p className="room-foot">no highlight reel. this is the whole feed.</p>
       </section>
 
       {/* ---------- house rules ---------- */}
