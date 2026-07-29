@@ -6,9 +6,10 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { DEMO_MODE, myProfile, onNewNotification, postsByAuthor, seatStats, topRealness, unseenCount } from '@/lib/data';
-import { Post, Profile, SeatStats, pledgeStatus, timeLeft } from '@/lib/types';
+import { DEMO_MODE, mintInvite, myInvite, myProfile, onNewNotification, postsByAuthor, seatStats, topRealness, unseenCount } from '@/lib/data';
+import { MyInvite, Post, Profile, SeatStats, pledgeStatus, timeLeft } from '@/lib/types';
 import { Seal, TIERS, tierOf } from './Seal';
+import InviteCard from './InviteCard';
 
 const NAV = [
   { href: '/feed', label: 'Feed', accent: 'var(--blue)' },
@@ -150,6 +151,8 @@ export default function Shell({ children }: { children: ReactNode }) {
                 <p className="rail-fine">verdicts from the circle. nothing else counts.</p>
               </div>
             )}
+
+            <InviteCard />
 
             <div className="rail-card">
               <div className="rail-card-head">tiers</div>

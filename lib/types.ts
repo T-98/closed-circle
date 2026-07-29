@@ -127,6 +127,14 @@ export function notifText(n: Notification): string {
   }
 }
 
+/** A member's one invite. Minted once, spent once. */
+export interface MyInvite {
+  code: string;
+  used_at: string | null;
+  used_by_name: string | null;
+  used_by_handle: string | null;
+}
+
 export interface SeatStats { claimed: number; total: number; }
 export interface SessionUser { id: string; email?: string; }
 

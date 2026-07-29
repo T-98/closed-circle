@@ -1,6 +1,6 @@
 'use client';
 /* Demo mode: the full experience with seeded data, no backend. */
-import { CheckEntry, Comment, LAPSE_PENALTY, Notification, Post, Profile, ReactionKind, Reactor, SeatStats, pledgeStatus } from './types';
+import { CheckEntry, Comment, LAPSE_PENALTY, MyInvite, Notification, Post, Profile, ReactionKind, Reactor, SeatStats, pledgeStatus } from './types';
 
 const LS_KEY = 'closed-circle-demo-v2';
 
@@ -21,6 +21,7 @@ interface StoredNotif {
 }
 interface DemoState {
   me: Profile | null; seated: boolean; claimed: number;
+  invite?: MyInvite | null;
   posts: StoredPost[]; comments: StoredComment[];
   realness: Record<string, number>;
   notifs?: StoredNotif[];
@@ -221,6 +222,21 @@ export const demo = {
     /* one reaction per post: same kind removes, new kind replaces */
     p.reactions['u-me'] = mine.includes(kind) ? [] : [kind];
     save(s);
+  },
+  myInvite(): MyInvite | null {
+    return load().invite ?? null;
+  },
+  mintInvite(): string {
+    const s = load();
+    if (s.invite) return s.invite.code;
+    const AB = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+    const bytes = new Uint8Array(12);
+    (globalThis.crypto || window.crypto).getRandomValues(bytes);
+    const body = Array.from(bytes, (b) => AB[b % 32]).join('');
+    const code = `CIRCLE-${body.slice(0, 4)}-${body.slice(4, 8)}-${body.slice(8, 12)}`;
+    s.invite = { code, used_at: null, used_by_name: null, used_by_handle: null };
+    save(s);
+    return code;
   },
   myChecks(): { byMe: CheckEntry[]; onMe: CheckEntry[] } {
     const s = load(); settle(s);

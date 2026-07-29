@@ -4,7 +4,7 @@
 import { DEMO_MODE, supabase } from './supabase/client';
 import { demo } from './demo';
 import { rankFeed } from './rank';
-import { CheckEntry, Comment, Notification, Post, Profile, ReactionKind, Reactor, SeatStats } from './types';
+import { CheckEntry, Comment, MyInvite, Notification, Post, Profile, ReactionKind, Reactor, SeatStats } from './types';
 
 export { DEMO_MODE };
 
@@ -111,6 +111,25 @@ export async function topRealness(): Promise<Profile[]> {
     .from('profiles').select('*').not('seat_no', 'is', null)
     .order('realness', { ascending: false }).limit(5);
   return (data || []) as Profile[];
+}
+
+/* ---------------- the one invite ---------------- */
+
+/** My invite, if I've minted it. One per member, enforced in the database. */
+export async function myInvite(): Promise<MyInvite | null> {
+  if (DEMO_MODE) return demo.myInvite();
+  const { data, error } = await supabase().rpc('my_invite');
+  if (error) fail('loading your invite', error);
+  const row = Array.isArray(data) ? data[0] : data;
+  return row ? (row as MyInvite) : null;
+}
+
+/** Mint it. Idempotent — calling twice returns the same code, never a second one. */
+export async function mintInvite(): Promise<string> {
+  if (DEMO_MODE) return demo.mintInvite();
+  const { data, error } = await supabase().rpc('mint_invite');
+  if (error) fail('minting your invite', error);
+  return data as string;
 }
 
 /* ---------------- posts ---------------- */
