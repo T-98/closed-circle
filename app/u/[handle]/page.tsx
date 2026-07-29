@@ -3,6 +3,7 @@
    then three cards: realness history, the ledger, and what they're on
    the hook for right now. */
 import { useCallback, useEffect, useState } from 'react';
+import * as Tabs from '@radix-ui/react-tabs';
 import { useParams, useRouter } from 'next/navigation';
 import AppNav from '@/components/AppNav';
 import Shell from '@/components/Shell';
@@ -103,6 +104,7 @@ export default function ProfilePage() {
   const lapsed = pledges.filter((p) => pledgeStatus(p) === 'lapsed').length;
   const checksReceived = pledges.reduce((a, p) => a + p.checkCount, 0);
   const hook = pledges.find((p) => pledgeStatus(p) === 'open') ?? null;
+  const receipts = pledges.filter((p) => pledgeStatus(p) === 'delivered');
   const { weeks, net } = history(posts);
   const maxAbs = Math.max(1, ...weeks.map((w) => Math.abs(w)));
   const hookPct = hook && hook.deadline
@@ -220,11 +222,51 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div className="profile-posts-label">posts · {posts.length}</div>
-          <div className="feed-surface">
-            {posts.map((p) => <PostCard key={p.id} post={p} canInteract={!!meId} meId={meId} onChanged={() => void load()} />)}
-            {posts.length === 0 && <p className="sec-empty" style={{ padding: '14px 0' }}>Nothing on the record yet.</p>}
-          </div>
+          {/* ---------- their record, X-style ---------- */}
+          <Tabs.Root defaultValue="all" className="profile-tabs">
+            <Tabs.List className="page-tabs" aria-label="Their record">
+              <Tabs.Trigger value="all" className="page-tab">
+                Posts {posts.length > 0 && <span className="tab-n">{posts.length}</span>}
+              </Tabs.Trigger>
+              <Tabs.Trigger value="pledges" className="page-tab">
+                Pledges {pledges.length > 0 && <span className="tab-n">{pledges.length}</span>}
+              </Tabs.Trigger>
+              <Tabs.Trigger value="receipts" className="page-tab">
+                Receipts {receipts.length > 0 && <span className="tab-n">{receipts.length}</span>}
+              </Tabs.Trigger>
+            </Tabs.List>
+
+            <Tabs.Content value="all">
+              <div className="feed-surface">
+                {posts.map((p) => <PostCard key={p.id} post={p} canInteract={!!meId} meId={meId} onChanged={() => void load()} />)}
+                {posts.length === 0 && (
+                  <p className="sec-empty">{isMe ? 'Nothing on the record yet. Say the true thing first.' : 'Nothing on the record yet.'}</p>
+                )}
+              </div>
+            </Tabs.Content>
+
+            <Tabs.Content value="pledges">
+              <div className="feed-surface">
+                {pledges.map((p) => <PostCard key={p.id} post={p} canInteract={!!meId} meId={meId} onChanged={() => void load()} />)}
+                {pledges.length === 0 && (
+                  <p className="sec-empty">
+                    {isMe ? 'No pledges yet. Nothing is at stake, which is its own kind of answer.' : 'They have not put a clock on anything yet.'}
+                  </p>
+                )}
+              </div>
+            </Tabs.Content>
+
+            <Tabs.Content value="receipts">
+              <div className="feed-surface">
+                {receipts.map((p) => <PostCard key={p.id} post={p} canInteract={!!meId} meId={meId} onChanged={() => void load()} />)}
+                {receipts.length === 0 && (
+                  <p className="sec-empty">
+                    {isMe ? 'No delivered proof yet. This is the tab worth filling.' : 'Nothing delivered yet.'}
+                  </p>
+                )}
+              </div>
+            </Tabs.Content>
+          </Tabs.Root>
         </div>
       </Shell>
     </>

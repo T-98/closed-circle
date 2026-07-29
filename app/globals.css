@@ -999,6 +999,10 @@ kbd {
 }
 .profile-posts-label::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--border-hair), transparent); }
 
+.profile-tabs { margin-top: 30px; }
+.profile-tabs .page-tabs { margin-bottom: 2px; }
+.profile-tabs .sec-empty { padding: 22px 2px; }
+
 /* edit form */
 .edit-grid { display: grid; gap: 16px; margin-top: 18px; }
 .field label { display: block; font-family: var(--font-mono); font-size: var(--mono-xs); letter-spacing: var(--mono-xs-track); text-transform: uppercase; color: var(--fg-ghost); margin-bottom: 7px; }
