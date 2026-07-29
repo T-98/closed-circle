@@ -8,6 +8,6 @@ node_modules/
 _to_delete/
 .serena/
 
-# invite codes are credentials — keep them out of git
+
 INVITES.md
 supabase/seed_founder_invites.sql
