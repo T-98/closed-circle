@@ -122,7 +122,7 @@ function CheckRow({ e, direction, canDeliver = false, onChanged }: { e: CheckEnt
   return (
     <div className="check-row">
       <Link href={`/u/${e.other.handle}`} aria-label={e.other.name}>
-        <Seal realness={e.other.realness ?? 0} size={38} />
+        <Seal realness={e.other.realness ?? 0} size={38} src={e.other.avatar_url || null} name={e.other.name} />
       </Link>
       <div className="check-main">
         <div className="check-top">
@@ -196,9 +196,8 @@ function CheckRow({ e, direction, canDeliver = false, onChanged }: { e: CheckEnt
   );
 }
 
-function Section({ entries, direction, onChanged }: { entries: CheckEntry[]; direction: 'byMe' | 'onMe'; onChanged: () => void }) {
+function ActiveSection({ entries, direction, onChanged }: { entries: CheckEntry[]; direction: 'byMe' | 'onMe'; onChanged: () => void }) {
   const active = entries.filter((e) => pledgeStatus(e.pledge) === 'open');
-  const settled = entries.filter((e) => pledgeStatus(e.pledge) !== 'open');
   const firstOfPledge = new Set<string>();
   const deliverHere = new Set<number>();
   active.forEach((e, i) => {
@@ -218,10 +217,22 @@ function Section({ entries, direction, onChanged }: { entries: CheckEntry[]; dir
         <CheckRow key={`${e.pledge.id}-${e.other.id}-${i}`} e={e} direction={direction}
           canDeliver={direction === 'onMe' && deliverHere.has(i)} onChanged={onChanged} />
       ))}
+    </>
+  );
+}
 
-      <div className="sec-label tone-green">concluded — the record</div>
-      {settled.length === 0 && <p className="sec-empty">No concluded checks yet. Every open one ends here — verdicts cast, or the clock’s −{LAPSE_PENALTY}.</p>}
-      {settled.map((e, i) => <CheckRow key={`${e.pledge.id}-${e.other.id}-s${i}`} e={e} direction={direction} />)}
+function ConcludedSection({ byMe, onMe }: { byMe: CheckEntry[]; onMe: CheckEntry[] }) {
+  const settledBy = byMe.filter((e) => pledgeStatus(e.pledge) !== 'open');
+  const settledOn = onMe.filter((e) => pledgeStatus(e.pledge) !== 'open');
+  return (
+    <>
+      <div className="sec-label tone-green">you were checking</div>
+      {settledBy.length === 0 && <p className="sec-empty">Nothing concluded yet on your side of the table.</p>}
+      {settledBy.map((e, i) => <CheckRow key={`${e.pledge.id}-${e.other.id}-b${i}`} e={e} direction="byMe" />)}
+
+      <div className="sec-label tone-green">checking you</div>
+      {settledOn.length === 0 && <p className="sec-empty">No concluded checks on you yet. Every open one ends here — verdicts cast, or the clock’s −{LAPSE_PENALTY}.</p>}
+      {settledOn.map((e, i) => <CheckRow key={`${e.pledge.id}-${e.other.id}-o${i}`} e={e} direction="onMe" />)}
     </>
   );
 }
@@ -245,6 +256,12 @@ export default function ChecksPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 
+  const activeBy = checks ? checks.byMe.filter((e) => pledgeStatus(e.pledge) === 'open').length : 0;
+  const activeOn = checks ? checks.onMe.filter((e) => pledgeStatus(e.pledge) === 'open').length : 0;
+  const concludedN = checks
+    ? checks.byMe.filter((e) => pledgeStatus(e.pledge) !== 'open').length + checks.onMe.filter((e) => pledgeStatus(e.pledge) !== 'open').length
+    : 0;
+
   return (
     <>
       <AppNav />
@@ -266,17 +283,23 @@ export default function ChecksPage() {
             <Tabs.Root defaultValue="byMe">
               <Tabs.List className="page-tabs" aria-label="Check direction">
                 <Tabs.Trigger value="byMe" className="page-tab">
-                  You’re checking {checks.byMe.length > 0 && <span className="tab-n">{checks.byMe.length}</span>}
+                  You’re checking {activeBy > 0 && <span className="tab-n">{activeBy}</span>}
                 </Tabs.Trigger>
                 <Tabs.Trigger value="onMe" className="page-tab">
-                  Checking you {checks.onMe.length > 0 && <span className="tab-n">{checks.onMe.length}</span>}
+                  Checking you {activeOn > 0 && <span className="tab-n">{activeOn}</span>}
+                </Tabs.Trigger>
+                <Tabs.Trigger value="done" className="page-tab">
+                  Concluded {concludedN > 0 && <span className="tab-n">{concludedN}</span>}
                 </Tabs.Trigger>
               </Tabs.List>
               <Tabs.Content value="byMe">
-                <Section entries={checks.byMe} direction="byMe" onChanged={reload} />
+                <ActiveSection entries={checks.byMe} direction="byMe" onChanged={reload} />
               </Tabs.Content>
               <Tabs.Content value="onMe">
-                <Section entries={checks.onMe} direction="onMe" onChanged={reload} />
+                <ActiveSection entries={checks.onMe} direction="onMe" onChanged={reload} />
+              </Tabs.Content>
+              <Tabs.Content value="done">
+                <ConcludedSection byMe={checks.byMe} onMe={checks.onMe} />
               </Tabs.Content>
             </Tabs.Root>
           )}

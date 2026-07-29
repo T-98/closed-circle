@@ -57,7 +57,7 @@ export default function Composer({ me, onPosted }: { me: Profile; onPosted: () =
         </Tabs.List>
       </Tabs.Root>
       <div className="composer-body">
-        <Seal realness={me.realness ?? 0} size={40} />
+        <Seal realness={me.realness ?? 0} size={40} src={me.avatar_url || null} name={me.name} />
         <textarea
           value={body}
           onChange={(e) => setBody(e.target.value)}

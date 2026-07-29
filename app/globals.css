@@ -219,7 +219,17 @@ kbd {
   color: var(--tier);
   letter-spacing: -0.02em;
   line-height: 1;
+  overflow: hidden;
 }
+.seal-img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.seal-init { font-size: calc(var(--s) * 0.30); }
+
+/* the exact score — profile page only */
+.profile-score {
+  font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.02em;
+  color: var(--tier-c); display: inline-flex; align-items: center; gap: 7px;
+}
+.profile-score b { font-size: 16px; font-weight: 500; }
 
 /* the ±N moment */
 .delta-float {

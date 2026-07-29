@@ -95,7 +95,7 @@ export default function Shell({ children }: { children: ReactNode }) {
 
             {me && (
               <Link href={profileHref} className="rail-me" aria-label="My profile">
-                <Seal realness={me.realness ?? 0} size={40} />
+                <Seal realness={me.realness ?? 0} size={40} src={me.avatar_url || null} name={me.name} />
                 <div className="rail-me-info" style={{ '--tier-c': myTier?.color } as React.CSSProperties}>
                   <b>{me.name}</b>
                   <i>{myTier?.name}</i>
@@ -137,7 +137,7 @@ export default function Shell({ children }: { children: ReactNode }) {
                       <li key={p.id}>
                         <Link href={`/u/${p.handle}`} className="rail-board-row">
                           <span className="rail-rank">{i + 1}</span>
-                          <Seal realness={p.realness ?? 0} size={26} />
+                          <Seal realness={p.realness ?? 0} size={26} src={p.avatar_url || null} name={p.name} />
                           <span className="rail-board-name">{p.name}</span>
                           <span className="rail-board-score" style={{ '--tier-c': t.color } as React.CSSProperties}>
                             {t.name}

@@ -21,7 +21,7 @@ function ReactorsPanel({ postId }: { postId: string }) {
       {rows?.length === 0 && <div className="rxn-empty">Nobody yet.</div>}
       {rows?.map((r) => (
         <Link key={r.profile.id} href={`/u/${r.profile.handle}`} className="rxn-row">
-          <Seal realness={r.profile.realness ?? 0} size={26} />
+          <Seal realness={r.profile.realness ?? 0} size={26} src={r.profile.avatar_url || null} name={r.profile.name} />
           <b>{r.profile.name}</b>
           <span className="rxn-row-kinds">
             {r.kinds.map((k) => <i key={k} className={`rxn-glyph k-${k}`} title={REACTION_LABELS[k]}><ReactionIcon kind={k} size={11} /></i>)}
@@ -112,7 +112,7 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
       )}
       <div className="post-head">
         <Link href={`/u/${post.author.handle}`} aria-label={post.author.name}>
-          <Seal realness={post.author.realness ?? 0} size={40} pulse={pulse} />
+          <Seal realness={post.author.realness ?? 0} size={40} pulse={pulse} src={post.author.avatar_url || null} name={post.author.name} />
         </Link>
         <div className="post-who">
           <div className="post-topline">
@@ -229,7 +229,7 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
 function CommentRow({ c, reply, onReply }: { c: Comment; reply?: boolean; onReply?: () => void }) {
   return (
     <div className={`comment${reply ? ' reply' : ''}`}>
-      <Seal realness={c.author.realness ?? 0} size={26} />
+      <Seal realness={c.author.realness ?? 0} size={26} src={c.author.avatar_url || null} name={c.author.name} />
       <div className="comment-main">
         <div className="comment-head">
           <span className="comment-name">{c.author.name}</span>

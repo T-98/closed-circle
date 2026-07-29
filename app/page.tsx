@@ -146,11 +146,11 @@ export default function Landing() {
           <div className="act-demo">
             <div className="demo-check-head">2 checking</div>
             <div className="demo-checker">
-              <Seal realness={31} size={28} />
+              <Seal realness={31} size={28} name="Sam Idowu" />
               <span><b>Sam Idowu</b><i>checked 3h ago</i></span>
             </div>
             <div className="demo-checker">
-              <Seal realness={23} size={28} />
+              <Seal realness={23} size={28} name="Ana Reyes" />
               <span><b>Ana Reyes</b><i>checked 1h ago</i></span>
             </div>
             <div className="demo-checkbtn"><IconEye size={13} /> realness check — show us</div>
@@ -203,10 +203,10 @@ export default function Landing() {
           <div className="act-demo">
             <div className="demo-check-head" style={{ color: 'var(--fg-ghost)' }}>the scoreboard</div>
             <div className="demo-scoreboard">
-              <span className="demo-score"><Seal realness={31} size={46} /><i style={{ color: 'var(--green)' }}>real</i></span>
-              <span className="demo-score"><Seal realness={12} size={46} /><i style={{ color: 'var(--amber)' }}>holding</i></span>
-              <span className="demo-score"><Seal realness={0} size={46} /><i>unproven</i></span>
-              <span className="demo-score"><Seal realness={-3} size={46} /><i style={{ color: 'var(--red)' }}>pre-revenue</i></span>
+              <span className="demo-score"><Seal realness={31} size={46} showNum /><i style={{ color: 'var(--green)' }}>real</i></span>
+              <span className="demo-score"><Seal realness={12} size={46} showNum /><i style={{ color: 'var(--amber)' }}>holding</i></span>
+              <span className="demo-score"><Seal realness={0} size={46} showNum /><i>unproven</i></span>
+              <span className="demo-score"><Seal realness={-3} size={46} showNum /><i style={{ color: 'var(--red)' }}>pre-revenue</i></span>
             </div>
             <p className="demo-note">the ring fills toward the next tier. it empties too.</p>
           </div>

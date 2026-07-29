@@ -9,7 +9,7 @@ import Shell from '@/components/Shell';
 import PostCard from '@/components/PostCard';
 import { Seal, tierOf } from '@/components/Seal';
 import { IconEdit } from '@/components/Icon';
-import { getUser, myChecks, myProfile, postsByAuthor, profileByHandle, updateProfile } from '@/lib/data';
+import { getUser, myChecks, myProfile, postsByAuthor, profileByHandle, updateProfile, uploadImage } from '@/lib/data';
 import { LAPSE_PENALTY, Post, Profile, pledgeStatus, timeLeft } from '@/lib/types';
 import { toast } from 'sonner';
 
@@ -45,6 +45,8 @@ export default function ProfilePage() {
   const [checksTaken, setChecksTaken] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ name: '', handle: '', headline: '', bio: '' });
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const router = useRouter();
 
@@ -74,7 +76,9 @@ export default function ProfilePage() {
     if (saving) return;
     setSaving(true);
     try {
-      await updateProfile({ name: form.name.trim(), handle: form.handle.trim().toLowerCase(), headline: form.headline.trim(), bio: form.bio.trim() });
+      let avatar_url: string | undefined;
+      if (avatarFile) avatar_url = await uploadImage(avatarFile, 'avatar');
+      await updateProfile({ name: form.name.trim(), handle: form.handle.trim().toLowerCase(), headline: form.headline.trim(), bio: form.bio.trim(), ...(avatar_url ? { avatar_url } : {}) });
       toast('Saved. The record is updated.');
       setEditing(false);
       if (form.handle.trim().toLowerCase() !== prof?.handle) {
@@ -118,7 +122,7 @@ export default function ProfilePage() {
           </div>
           <div className="profile-headbox">
             <div className="profile-seal-row">
-              <Seal realness={prof.realness ?? 0} size={92} />
+              <Seal realness={prof.realness ?? 0} size={92} src={avatarPreview || prof.avatar_url || null} name={prof.name} />
               {isMe && (
                 <button className="btn btn-secondary btn-sm" onClick={() => setEditing((e) => !e)}>
                   <IconEdit /> {editing ? 'Close' : 'Edit'}
@@ -128,6 +132,9 @@ export default function ProfilePage() {
             <div className="profile-name-row">
               <span className="profile-name">{prof.name}</span>
               <span className="tier-pill" style={{ '--tier-c': tier.color } as React.CSSProperties}>{tier.name}</span>
+              <span className="profile-score" style={{ '--tier-c': tier.color } as React.CSSProperties} title="Realness — verified follow-through, awarded by the circle">
+                <b>{(prof.realness ?? 0) >= 0 ? prof.realness ?? 0 : prof.realness}</b> realness
+              </span>
             </div>
             <div className="profile-meta">
               <b>{prof.headline || 'Founder'}</b> · seat {String(prof.seat_no).padStart(3, '0')}/500 · joined the pilot
@@ -136,6 +143,24 @@ export default function ProfilePage() {
 
             {editing && (
               <div className="edit-grid">
+                <div className="field"><label>profile picture</label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                    <Seal realness={prof.realness ?? 0} size={48} src={avatarPreview || prof.avatar_url || null} name={prof.name} />
+                    <input id="pf-avatar" type="file" accept="image/*" hidden
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (!f || !f.type.startsWith('image/')) return;
+                        setAvatarFile(f);
+                        const r = new FileReader();
+                        r.onload = () => setAvatarPreview(String(r.result));
+                        r.readAsDataURL(f);
+                      }} />
+                    <button className="btn btn-secondary btn-sm" onClick={() => document.getElementById('pf-avatar')?.click()}>
+                      {prof.avatar_url || avatarPreview ? 'Change photo' : 'Upload photo'}
+                    </button>
+                  </div>
+                  <div className="sub">the ring around it is your standing. the photo is just your face.</div>
+                </div>
                 <div className="field"><label>name</label>
                   <input type="text" value={form.name} maxLength={60} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
                 <div className="field"><label>handle</label>

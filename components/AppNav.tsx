@@ -37,7 +37,7 @@ export default function AppNav() {
               <Menu
                 trigger={
                   <button className="nav-avatar-btn" aria-label="Account menu">
-                    <Seal realness={me.realness ?? 0} size={30} />
+                    <Seal realness={me.realness ?? 0} size={30} src={me.avatar_url || null} name={me.name} />
                   </button>
                 }
                 items={[

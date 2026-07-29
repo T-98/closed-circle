@@ -1,6 +1,9 @@
 /* components/Seal.tsx — the realness seal.
-   Replaces <Avatar /> everywhere. Identity is the score.
-   Spec: design handoff REALNESS.md */
+   The ring is the public signal: tier color + fill give a vague read of
+   standing at a glance. The exact score is deliberately NOT shown here —
+   it lives on the profile page only. Inside the ring: the member's
+   photo, or their initials.  showNum is for the profile header and the
+   landing scoreboard demo, where the number is the point. */
 'use client';
 
 export type Tier = {
@@ -27,20 +30,25 @@ export function tierOf(r: number): Tier {
 function fill(r: number): number {
   const t = tierOf(r);
   if (t.max === Infinity) return 1;
-  if (t.min === -Infinity) return Math.min(1, Math.abs(r) / 10); // deeper red, deeper debt
-  return Math.max(0.06, (r - t.min + 1) / (t.max - t.min + 1));  // never fully empty
+  if (t.min === -Infinity) return Math.min(1, Math.abs(r) / 10);
+  return Math.max(0.06, (r - t.min + 1) / (t.max - t.min + 1));
 }
 
-export function Seal({ realness, size = 40, pulse = false }: { realness: number; size?: number; pulse?: boolean }) {
+export function Seal({ realness, size = 40, pulse = false, src = null, name = '', showNum = false }: {
+  realness: number; size?: number; pulse?: boolean;
+  src?: string | null; name?: string; showNum?: boolean;
+}) {
   const r = realness ?? 0;
   const t = tierOf(r);
   const deg = Math.round(fill(r) * 360);
   const glowing = r >= 20;
+  const initials = name.split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
 
   return (
     <span
       className={`seal${glowing ? ' is-real' : ''}${pulse ? ' is-pulsing' : ''}`}
       data-tier={t.name}
+      title={t.name}
       style={
         {
           '--s': `${size}px`,
@@ -53,7 +61,14 @@ export function Seal({ realness, size = 40, pulse = false }: { realness: number;
         } as React.CSSProperties
       }
     >
-      <span className="seal-num">{r}</span>
+      <span className="seal-num">
+        {src
+          /* eslint-disable-next-line @next/next/no-img-element */
+          ? <img className="seal-img" src={src} alt="" />
+          : showNum
+            ? r
+            : <span className="seal-init">{initials || '•'}</span>}
+      </span>
     </span>
   );
 }

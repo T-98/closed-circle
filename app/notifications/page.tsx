@@ -81,7 +81,7 @@ export default function NotificationsPage() {
             const rest = text.startsWith(n.actor.name) ? text.slice(n.actor.name.length) : text;
             return (
               <Link key={n.id} href={n.post_id ? `/p/${n.post_id}` : `/u/${n.actor.handle}`} className={`notif-row${n.seen ? '' : ' unseen'}`}>
-                <Seal realness={n.actor.realness ?? 0} size={36} />
+                <Seal realness={n.actor.realness ?? 0} size={36} src={n.actor.avatar_url || null} name={n.actor.name} />
                 <div className="notif-main">
                   <div className="notif-text">
                     {text.startsWith(n.actor.name) ? <><b>{n.actor.name}</b>{rest}</> : text}
