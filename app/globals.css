@@ -320,6 +320,14 @@ kbd {
 .rail-sticky { position: sticky; top: 108px; display: flex; flex-direction: column; gap: 14px; }
 .shell-main { min-width: 0; }
 
+/* the same cards, stacked in the center column instead of the rail */
+.circle-page { display: flex; flex-direction: column; gap: 14px; }
+.circle-page .page-head { padding-bottom: 2px; }
+.circle-pledge { width: 100%; margin-top: 13px; }
+/* on-the-hook and New pledge only earn a card here once the left rail that
+   already carries both is gone — otherwise /circle says it twice. */
+.circle-hook { display: none; }
+
 /* --- left rail nav --- */
 .rail-nav {
   display: flex; flex-direction: column; gap: 2px;
@@ -347,6 +355,8 @@ kbd {
   display: inline-flex; align-items: center; justify-content: center;
 }
 .rail-plus { font-size: 15px; color: var(--fg-faint); width: 7px; text-align: center; }
+/* only earns its place once the right rail it points at is gone */
+.rail-link-circle { display: none; }
 
 /* --- identity card --- */
 .rail-me {
@@ -1340,6 +1350,7 @@ kbd {
 @media (max-width: 1180px) {
   .shell { grid-template-columns: var(--rail-l) minmax(0, 1fr); }
   .rail-r { display: none; }
+  .rail-link-circle { display: flex; }
 }
 @media (max-width: 900px) {
   .hero-grid, .act-grid { grid-template-columns: 1fr; gap: 40px; }
@@ -1347,8 +1358,35 @@ kbd {
   .track-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 860px) {
-  .shell { grid-template-columns: 1fr; padding-top: 14px; }
+  .shell {
+    grid-template-columns: 1fr; padding-top: 14px;
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
   .rail-l { display: none; }
+
+  /* the tab bar takes over the moment the left rail goes, not 160px later —
+     otherwise 700–860px (iPad portrait) has no navigation at all. */
+  .tabbar {
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 120;
+    background: rgba(0, 0, 0, 0.85);
+    backdrop-filter: saturate(180%) blur(14px); -webkit-backdrop-filter: saturate(180%) blur(14px);
+    border-top: 1px solid var(--border-hair);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  }
+  .tabbar a {
+    position: relative; flex: 1; min-width: 0; min-height: 48px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--fg-faint); border-radius: 10px;
+    transition: color var(--dur-instant) var(--ease);
+  }
+  .tabbar a .rail-dot-i { width: 7px; height: 7px; }
+  .tabbar a.on { color: var(--fg-strong); }
+  .tabbar a.on .rail-dot-i { background: var(--accent, var(--blue)); box-shadow: 0 0 8px var(--accent, var(--blue)); }
+  .tabbar .rail-dot { position: absolute; transform: translate(14px, -14px); }
+
+  /* the hook line is already in the left rail above this width */
+  .circle-hook { display: block; }
 }
 @media (max-width: 700px) {
   .nav { padding-top: env(safe-area-inset-top); }
@@ -1384,31 +1422,13 @@ kbd {
   .act { padding: 52px 0; }
   .cta { padding: 76px 0; }
   .trophy { padding: 16px 14px 14px; }
-
-  /* bottom tab bar */
-  .tabbar {
-    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 120;
-    background: rgba(0, 0, 0, 0.85);
-    backdrop-filter: saturate(180%) blur(14px); -webkit-backdrop-filter: saturate(180%) blur(14px);
-    border-top: 1px solid var(--border-hair);
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  }
-  .tabbar a {
-    flex: 1; min-height: 48px; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 5px;
-    font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase;
-    color: var(--fg-faint); border-radius: 10px;
-    transition: color var(--dur-instant) var(--ease);
-  }
-  .tabbar a .rail-dot-i { width: 7px; height: 7px; }
-  .tabbar a.on { color: var(--fg-strong); }
-  .tabbar a.on .rail-dot-i { background: var(--accent, var(--blue)); box-shadow: 0 0 8px var(--accent, var(--blue)); }
-  .tabbar .rail-dot { position: absolute; transform: translate(14px, -14px); }
-  .tabbar a { position: relative; }
 }
 @media (max-width: 380px) {
   .nav-logo span { display: none; }
   .post-headline { display: none; }
+  /* five tabs on a small phone: buy the width back from the tracking */
+  .tabbar { padding-left: 2px; padding-right: 2px; }
+  .tabbar a { font-size: 9px; letter-spacing: 0.06em; gap: 4px; }
 }
 
 /* ============================================================
@@ -1514,7 +1534,21 @@ kbd {
   text-transform: uppercase;
 }
 
-@media (max-width: 700px) {
+/* Anything fixed to the bottom has to clear the tab bar in every band the bar
+   is displayed, which is now 860px down, not 700px. This has to sit AFTER the
+   base .install rule above: a media query adds no specificity, so an earlier
+   block loses to the later unconditional one no matter how narrow the screen. */
+@media (max-width: 860px) {
   .install { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  /* same reason for bottom-center toasts, which otherwise land on the bar.
+     Sonner writes both offsets inline and switches to the mobile pair at its
+     own 600px breakpoint, so both have to be overridden to cover 0-860px. */
+  [data-sonner-toaster] {
+    --offset-bottom: calc(84px + env(safe-area-inset-bottom)) !important;
+    --mobile-offset-bottom: calc(84px + env(safe-area-inset-bottom)) !important;
+  }
+}
+
+@media (max-width: 700px) {
   .install-row { flex-wrap: wrap; }
 }

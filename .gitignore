@@ -13,3 +13,4 @@ INVITES.md
 supabase/seed_founder_invites.sql
 UNBLOCK-INVITES.sql
 PUSH-SETUP.md
+.gstack/

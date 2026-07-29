@@ -1,27 +1,30 @@
 'use client';
 /* The app shell: left rail (nav + identity + on-the-hook), center column,
    right rail (seat meter, most real, the tiers ladder). On mobile the left
-   rail becomes a bottom tab bar. */
+   rail becomes a bottom tab bar and the right rail moves to /circle, which
+   renders the same cards in the center column — so that route passes
+   hideRightRail to keep the shell from showing them twice on a wide screen. */
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { DEMO_MODE, mintInvite, myInvite, myProfile, onNewNotification, postsByAuthor, seatStats, topRealness, unseenCount } from '@/lib/data';
-import { MyInvite, Post, Profile, SeatStats, pledgeStatus, timeLeft } from '@/lib/types';
-import { Seal, TIERS, tierOf } from './Seal';
-import InviteCard from './InviteCard';
-import PushCard from './PushCard';
+import { DEMO_MODE, myProfile, onNewNotification, postsByAuthor, unseenCount } from '@/lib/data';
+import { Post, Profile, pledgeStatus, timeLeft } from '@/lib/types';
+import { Seal, tierOf } from './Seal';
+import CircleRail from './CircleRail';
 
+/* the bottom tab bar. These labels are deliberately shorter than the left
+   rail's — five of them have to fit across a phone — and they are the
+   accessible names too, so nothing here may disagree with what is on screen. */
 const NAV = [
   { href: '/feed', label: 'Feed', accent: 'var(--blue)' },
   { href: '/checks', label: 'Checks', accent: 'var(--green)' },
-  { href: '/notifications', label: 'Notifications', accent: 'var(--amber)' },
+  { href: '/notifications', label: 'Notifs', accent: 'var(--amber)' },
+  { href: '/circle', label: 'Circle', accent: 'var(--green)' },
 ] as const;
 
-export default function Shell({ children }: { children: ReactNode }) {
+export default function Shell({ children, hideRightRail = false }: { children: ReactNode; hideRightRail?: boolean }) {
   const [me, setMe] = useState<Profile | null>(null);
-  const [seats, setSeats] = useState<SeatStats>({ claimed: 0, total: 500 });
-  const [top, setTop] = useState<Profile[]>([]);
   const [unseen, setUnseen] = useState(0);
   const [hook, setHook] = useState<Post | null>(null);
   const pathname = usePathname();
@@ -36,8 +39,6 @@ export default function Shell({ children }: { children: ReactNode }) {
         }).catch(() => undefined);
       }
     });
-    void seatStats().then(setSeats);
-    void topRealness().then(setTop);
     void unseenCount().then(setUnseen);
   }, [pathname]);
 
@@ -57,13 +58,13 @@ export default function Shell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('cc:notifs-seen', clear);
   }, []);
 
-  const pct = Math.min(100, Math.round((seats.claimed / seats.total) * 100));
   const myTier = me ? tierOf(me.realness ?? 0) : null;
   const profileHref = me ? `/u/${me.handle}` : '/feed';
   const onProfile = !!me && pathname === `/u/${me.handle}`;
 
   const navItem = (href: string, label: string, accent: string, extra?: ReactNode) => (
     <Link key={href} className={`rail-link${pathname === href ? ' on' : ''}`} href={href}
+      aria-current={pathname === href ? 'page' : undefined}
       style={{ '--accent': accent } as React.CSSProperties}>
       <span className="rail-dot-i" /> {label}
       {extra}
@@ -72,6 +73,9 @@ export default function Shell({ children }: { children: ReactNode }) {
 
   return (
     <>
+      {/* the grid keeps its three columns when the right rail is dropped, so the
+          left rail and the center column sit at exactly the same x as on every
+          other route — no horizontal jump when you navigate to /circle. */}
       <div className="shell">
         {/* ---------- left rail ---------- */}
         <aside className="rail rail-l">
@@ -81,8 +85,15 @@ export default function Shell({ children }: { children: ReactNode }) {
               {navItem('/checks', 'Checks', 'var(--green)')}
               {navItem('/notifications', 'Notifications', 'var(--amber)',
                 unseen > 0 ? <span className="rail-dot">{unseen > 9 ? '9+' : unseen}</span> : undefined)}
+              {/* only below 1180px, where the right rail this duplicates is gone */}
+              <Link className={`rail-link rail-link-circle${pathname === '/circle' ? ' on' : ''}`} href="/circle"
+                aria-current={pathname === '/circle' ? 'page' : undefined}
+                style={{ '--accent': 'var(--green)' } as React.CSSProperties}>
+                <span className="rail-dot-i" /> The circle
+              </Link>
               {me && (
                 <Link className={`rail-link${onProfile ? ' on' : ''}`} href={profileHref}
+                  aria-current={onProfile ? 'page' : undefined}
                   style={{ '--accent': 'var(--cap)' } as React.CSSProperties}>
                   <span className="rail-dot-i" /> Profile
                 </Link>
@@ -118,73 +129,32 @@ export default function Shell({ children }: { children: ReactNode }) {
         <main className="shell-main">{children}</main>
 
         {/* ---------- right rail ---------- */}
-        <aside className="rail rail-r">
-          <div className="rail-sticky">
-            <div className="rail-card">
-              <div className="rail-card-head">the circle</div>
-              <div className="rail-seatrow">
-                <span>seats claimed</span><b>{seats.claimed}<i>/{seats.total}</i></b>
-              </div>
-              <div className="seat-bar"><i style={{ width: `${Math.max(2, pct)}%` }} /></div>
-              <p className="rail-fine">when they&rsquo;re gone, the door closes.</p>
+        {!hideRightRail && (
+          <aside className="rail rail-r">
+            <div className="rail-sticky">
+              <CircleRail />
             </div>
-
-            {top.length > 0 && (
-              <div className="rail-card">
-                <div className="rail-card-head">most real</div>
-                <ol className="rail-board">
-                  {top.map((p, i) => {
-                    const t = tierOf(p.realness ?? 0);
-                    return (
-                      <li key={p.id}>
-                        <Link href={`/u/${p.handle}`} className="rail-board-row">
-                          <span className="rail-rank">{i + 1}</span>
-                          <Seal realness={p.realness ?? 0} size={26} src={p.avatar_url || null} name={p.name} />
-                          <span className="rail-board-name">{p.name}</span>
-                          <span className="rail-board-score" style={{ '--tier-c': t.color } as React.CSSProperties}>
-                            {t.name}
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ol>
-                <p className="rail-fine">verdicts from the circle. nothing else counts.</p>
-              </div>
-            )}
-
-            <InviteCard />
-
-            <PushCard />
-
-            <div className="rail-card">
-              <div className="rail-card-head">tiers</div>
-              {TIERS.map((t) => (
-                <div className="tier-row" key={t.name}>
-                  <span className="tier-dot" style={{ background: t.color }} />
-                  <span className="tier-name" style={{ color: t.color }}>{t.name}</span>
-                  <span className="tier-range">
-                    {t.min === -Infinity ? '< 0' : t.max === Infinity ? `${t.min} +` : `${t.min} – ${t.max}`}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </aside>
+          </aside>
+        )}
       </div>
 
       {/* ---------- mobile bottom tab bar ---------- */}
+      {/* no aria-label on these links on purpose: it would override the name
+          computed from contents, which is what carries the unseen count — and a
+          name of "Notifications" over visible "Notifs" fails label-in-name. */}
       <nav className="tabbar" aria-label="Primary">
         {NAV.map((n) => (
           <Link key={n.href} href={n.href} className={pathname === n.href ? 'on' : ''}
+            aria-current={pathname === n.href ? 'page' : undefined}
             style={{ '--accent': n.accent } as React.CSSProperties}>
             <span className="rail-dot-i" />
-            {n.label === 'Notifications' && unseen > 0 && <span className="rail-dot">{unseen > 9 ? '9+' : unseen}</span>}
+            {n.href === '/notifications' && unseen > 0 && <span className="rail-dot">{unseen > 9 ? '9+' : unseen}</span>}
             {n.label}
           </Link>
         ))}
         {me && (
           <Link href={profileHref} className={onProfile ? 'on' : ''}
+            aria-current={onProfile ? 'page' : undefined}
             style={{ '--accent': 'var(--cap)' } as React.CSSProperties}>
             <span className="rail-dot-i" />
             Profile

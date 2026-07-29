@@ -27,6 +27,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: 'New pledge', short_name: 'Pledge', url: '/feed?compose=pledge' },
+      { name: 'Invite someone', short_name: 'Invite', url: '/circle' },
       { name: 'Checks', short_name: 'Checks', url: '/checks' },
       { name: 'Notifications', short_name: 'Notifs', url: '/notifications' },
     ],

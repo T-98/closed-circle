@@ -43,6 +43,9 @@ export default function Palette({ myHandle }: { myHandle?: string | null }) {
             <Command.Item className="pal-item" onSelect={() => go(() => router.push('/notifications'))}>
               <span className="pal-kind">go</span>Notifications
             </Command.Item>
+            <Command.Item className="pal-item" onSelect={() => go(() => router.push('/circle'))}>
+              <span className="pal-kind">go</span>The circle — leaderboard &amp; your invite
+            </Command.Item>
             {myHandle && (
               <Command.Item className="pal-item" onSelect={() => go(() => router.push(`/u/${myHandle}`))}>
                 <span className="pal-kind">go</span>My profile
