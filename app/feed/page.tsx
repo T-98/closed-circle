@@ -11,8 +11,8 @@ import { Post, Profile } from '@/lib/types';
 const LOOP = [
   { n: '01', c: 'var(--amber)', b: 'Pledge something with a date on it', p: 'One sentence. A deadline you set. The clock is visible to everyone in the room.' },
   { n: '02', c: 'var(--blue)', b: 'People check you', p: 'They are not liking it. They are putting their name on your deadline.' },
-  { n: '03', c: 'var(--green)', b: 'Post the receipts before it expires', p: 'Text or a photo of the actual thing. Miss the clock and it is −5, automatically.' },
-  { n: '04', c: 'var(--cap)', b: 'The circle rules', p: 'Real is +1. Not it is −1. That number is the whole scoreboard.' },
+  { n: '03', c: 'var(--green)', b: 'Log the receipts while the clock runs', p: 'Text or photos of the actual thing, as many days as it takes. Miss the clock with nothing shown and it is −5, automatically.' },
+  { n: '04', c: 'var(--cap)', b: 'The circle rules at the deadline', p: 'Real is +1, not it is −1, and the tally sits there in the open until your clock stops. Nothing moves early.' },
 ];
 
 export default function FeedPage() {

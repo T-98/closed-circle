@@ -12,7 +12,7 @@ import AppNav from '@/components/AppNav';
 import Shell from '@/components/Shell';
 import CircleRail from '@/components/CircleRail';
 import { getUser, myProfile, postsByAuthor } from '@/lib/data';
-import { Post, Profile, pledgeStatus, timeLeft } from '@/lib/types';
+import { Post, Profile, canAddProof, timeLeft } from '@/lib/types';
 
 export default function CirclePage() {
   const [me, setMe] = useState<Profile | null>(null);
@@ -27,7 +27,9 @@ export default function CirclePage() {
       setMe(prof);
       if (prof.handle) {
         void postsByAuthor(prof.handle)
-          .then((posts) => setHook(posts.find((x) => pledgeStatus(x) === 'open') ?? null))
+          /* Proof already delivered does not let you off the hook — the
+             deadline does. canAddProof is exactly "the clock still runs". */
+          .then((posts) => setHook(posts.find((x) => canAddProof(x)) ?? null))
           .catch(() => undefined);
       }
     });
@@ -52,7 +54,7 @@ export default function CirclePage() {
             <div className="rail-card circle-hook">
               <div className="rail-card-head">on the hook</div>
               {hook && hook.deadline
-                ? <span className="rail-hook-line">1 open pledge · {timeLeft(hook.deadline).replace(' left', '')}</span>
+                ? <span className="rail-hook-line">1 pledge on the clock · {timeLeft(hook.deadline).replace(' left', '')}</span>
                 : <span className="rail-hook-line" style={{ color: 'var(--fg-faint)' }}>nothing. suspicious.</span>}
               <button className="btn btn-amber btn-sm circle-pledge" onClick={() => {
                 router.push('/feed');

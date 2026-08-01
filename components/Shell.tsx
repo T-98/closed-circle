@@ -9,7 +9,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { DEMO_MODE, myProfile, onNewNotification, postsByAuthor, unseenCount } from '@/lib/data';
-import { Post, Profile, pledgeStatus, timeLeft } from '@/lib/types';
+import { Post, Profile, canAddProof, timeLeft } from '@/lib/types';
 import { Seal, tierOf } from './Seal';
 import CircleRail from './CircleRail';
 
@@ -35,7 +35,10 @@ export default function Shell({ children, hideRightRail = false }: { children: R
       setMe(p);
       if (p?.handle) {
         void postsByAuthor(p.handle).then((posts) => {
-          setHook(posts.find((x) => pledgeStatus(x) === 'open') ?? null);
+          /* On the hook = the clock is still running. A pledge with proof
+             already in is still owed until its deadline, which is the whole
+             point of a pledge you have to show up for every day. */
+          setHook(posts.find((x) => canAddProof(x)) ?? null);
         }).catch(() => undefined);
       }
     });

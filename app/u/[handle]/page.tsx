@@ -12,10 +12,15 @@ import { Seal, tierOf } from '@/components/Seal';
 import { IconEdit } from '@/components/Icon';
 import LeaveCircle from '@/components/LeaveCircle';
 import { getUser, myChecks, myProfile, postsByAuthor, profileByHandle, updateProfile, uploadImage } from '@/lib/data';
-import { LAPSE_PENALTY, Post, Profile, pledgeStatus, timeLeft } from '@/lib/types';
+import { LAPSE_PENALTY, PledgeStatus, Post, Profile, canAddProof, pledgeStatus, timeLeft } from '@/lib/types';
 import { toast } from 'sonner';
 
-/* 14 weekly buckets of realness movement, derived from the record */
+/* 14 weekly buckets of realness movement, derived from the record.
+   Only movement that actually happened counts. A pledge sitting at
+   `delivered` has receipts in but a running clock, so its verdict tally has
+   moved nothing yet and must not appear here — that was the old bug, this
+   chart used to pay out on day one. A settlement lands in the week its clock
+   stopped, not the week the proof arrived. */
 function history(posts: Post[]): { weeks: number[]; net: number } {
   const weeks = Array.from({ length: 14 }, () => 0);
   const now = Date.now();
@@ -24,10 +29,13 @@ function history(posts: Post[]): { weeks: number[]; net: number } {
   for (const p of posts) {
     if (p.kind !== 'pledge') continue;
     const st = pledgeStatus(p);
-    if (st === 'delivered' && p.proof_at) {
-      const d = p.verdictUp - p.verdictDown;
+    /* settled_at is the truth; a concluded pledge awaiting the next sweep
+       falls back to its deadline, which is the moment it stopped counting. */
+    const settledOn = p.settled_at ?? p.deadline;
+    if (st === 'concluded' && p.settled_at && settledOn) {
+      const d = p.settled_delta;
       net += d;
-      const b = bucket(p.proof_at);
+      const b = bucket(settledOn);
       if (b >= 0 && b < 14) weeks[b] += d;
     }
     if (st === 'lapsed' && p.deadline) {
@@ -101,11 +109,16 @@ export default function ProfilePage() {
 
   const tier = tierOf(prof.realness ?? 0);
   const pledges = posts.filter((p) => p.kind === 'pledge');
-  const delivered = pledges.filter((p) => pledgeStatus(p) === 'delivered').length;
+  /* "delivered" is about the receipts, not the ruling: proof landed before the
+     clock ran out. True whether the pledge is still running or has concluded. */
+  const deliveredStates: (PledgeStatus | null)[] = ['delivered', 'concluded'];
+  const delivered = pledges.filter((p) => deliveredStates.includes(pledgeStatus(p))).length;
   const lapsed = pledges.filter((p) => pledgeStatus(p) === 'lapsed').length;
   const checksReceived = pledges.reduce((a, p) => a + p.checkCount, 0);
-  const hook = pledges.find((p) => pledgeStatus(p) === 'open') ?? null;
-  const receipts = pledges.filter((p) => pledgeStatus(p) === 'delivered');
+  /* Still on the hook means the clock is still running — a daily-proof pledge
+     with day one delivered is very much still owed, so canAddProof is the test. */
+  const hook = pledges.find((p) => canAddProof(p)) ?? null;
+  const receipts = pledges.filter((p) => deliveredStates.includes(pledgeStatus(p)));
   const { weeks, net } = history(posts);
   const maxAbs = Math.max(1, ...weeks.map((w) => Math.abs(w)));
   const hookPct = hook && hook.deadline

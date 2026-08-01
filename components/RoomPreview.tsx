@@ -11,10 +11,13 @@ import { ReactionKind } from '@/lib/types';
 type Row = {
   name: string; headline: string; seat: string; realness: number; when: string;
   tier: string; tierVar: string;
-  state?: 'open' | 'delivered' | 'lapsed';
+  state?: 'open' | 'delivered' | 'concluded' | 'lapsed';
   strip?: string; checks?: string;
   body: string;
-  proof?: { line: string; stamp?: 'real' | 'not it'; net?: string };
+  /* `stamp` and `net` belong to a CONCLUDED pledge only. A pledge whose
+     proof is in but whose clock still runs carries a `tally` instead —
+     the room's running signal, which is not yet a ruling. */
+  proof?: { line: string; stamp?: 'real' | 'not it'; net?: string; tally?: string };
   lapse?: boolean;
   rx?: ReactionKind[];
 };
@@ -34,7 +37,7 @@ const LEFT: Row[] = [
   },
   {
     name: 'Ana Reyes', headline: 'CTO · Cardinal Health AI', seat: '003', realness: 23, when: '3d',
-    tier: 'real', tierVar: 'var(--green)', state: 'delivered', strip: 'proof delivered 2d ago', checks: '1 checking',
+    tier: 'real', tierVar: 'var(--green)', state: 'concluded', strip: 'the clock stopped · the circle ruled', checks: '1 checked',
     body: 'PLEDGE: FDA pre-sub letter out the door by Friday. Holding myself to it here.',
     proof: { line: 'Sent Tuesday, three days early. Confirmation attached; the circle works.', stamp: 'real', net: 'net +4' },
   },
@@ -61,9 +64,11 @@ const RIGHT: Row[] = [
   },
   {
     name: 'Tomas Lindqvist', headline: 'Founder · Nordfarm', seat: '012', realness: 26, when: '1d',
-    tier: 'real', tierVar: 'var(--green)', state: 'delivered', strip: 'proof delivered 22h ago', checks: '2 checking',
+    tier: 'real', tierVar: 'var(--green)', state: 'delivered', strip: 'proof in · 2d 4h on the clock', checks: '2 checking',
     body: 'PLEDGE: soil results back and the north field replanted before the frost.',
-    proof: { line: 'Replanted Thursday. Photo of the rows attached, mud included.', stamp: 'real', net: 'net +3' },
+    /* Proof is in and the room likes it — and it still counts for nothing
+       until the clock stops. No stamp, no net: a tally. */
+    proof: { line: 'Replanted Thursday. Photo of the rows attached, mud included.', tally: '3 real · 0 not it · settles in 2d 4h' },
   },
   {
     name: 'Iris Okafor', headline: 'Founder · Clinic 4A', seat: '044', realness: 3, when: '11h',
@@ -99,7 +104,9 @@ function Card({ r }: { r: Row }) {
           <span className="ps-kind">pledge</span>
           <span className="ps-time">{r.strip}</span>
           <span className="ps-checks">{r.checks}</span>
-          <span className="ps-bar"><i style={{ width: r.state === 'open' ? '58%' : '100%' }} /></span>
+          {/* The bar tracks the CLOCK, not the proof. A pledge with proof in
+              and time left is not a full bar — that was the old lie. */}
+          <span className="ps-bar"><i style={{ width: r.state === 'open' ? '58%' : r.state === 'delivered' ? '76%' : '100%' }} /></span>
         </div>
       )}
 
@@ -122,8 +129,17 @@ function Card({ r }: { r: Row }) {
           <p className="proof-body">{r.proof.line}</p>
           <div className="proof-divider" />
           <div className="proof-verdicts">
-            <span className="pv-label">the circle ruled</span>
-            <span className="proof-net">{r.proof.net}</span>
+            {r.proof.tally ? (
+              <>
+                <span className="pv-label">counting</span>
+                <span className="proof-tally">{r.proof.tally}</span>
+              </>
+            ) : (
+              <>
+                <span className="pv-label">the circle ruled</span>
+                <span className="proof-net">{r.proof.net}</span>
+              </>
+            )}
           </div>
         </div>
       )}

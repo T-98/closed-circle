@@ -1,6 +1,8 @@
 'use client';
 /* Notifications: the circle acted on you — here's the record.
-   Each row carries its consequence: +1, −5, or a VERDICT DUE pill. */
+   Each row carries its consequence, and only the consequences that really
+   happened get a number: a settlement delta or a −5 lapse. A verdict gets a
+   pill, because until the clock stops it has moved nothing. */
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -11,12 +13,18 @@ import { getNotifications, getUser, markAllSeen, myProfile } from '@/lib/data';
 import { LAPSE_PENALTY, Notification, notifText, timeAgo } from '@/lib/types';
 
 function Delta({ n }: { n: Notification }) {
-  if (n.kind === 'verdict') {
-    return n.meta === '-1'
-      ? <span className="notif-delta neg">−1</span>
-      : <span className="notif-delta pos">+1</span>;
-  }
+  /* A verdict cast while the clock still runs moves nothing — it is one line
+     in a running tally. Showing it as +1/−1 was the same bug the pledge card
+     had: it reported a score that had not moved. The pill says so instead. */
+  if (n.kind === 'verdict') return <span className="notif-due">counted at the deadline</span>;
   if (n.kind === 'lapse') return <span className="notif-delta neg">−{LAPSE_PENALTY}</span>;
+  /* Settlement is the one event that reports realness actually landing.
+     meta is the signed delta; a zero delta gets no chip, because nothing moved. */
+  if (n.kind === 'settled') {
+    const d = Number(n.meta || 0);
+    if (d === 0) return null;
+    return <span className={`notif-delta ${d > 0 ? 'pos' : 'neg'}`}>{d > 0 ? `+${d}` : `−${Math.abs(d)}`}</span>;
+  }
   if (n.kind === 'proof' && n.meta !== 'lapsed') return <span className="notif-due">verdict due</span>;
   return null;
 }

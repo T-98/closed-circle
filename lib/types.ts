@@ -21,11 +21,21 @@ export const REACTION_HINTS: Record<ReactionKind, string> = {
   cooked: 'Cooked — pack it up, founder',
 };
 
-export type PostKind = 'post' | 'pledge';
-export type PledgeStatus = 'open' | 'delivered' | 'lapsed';
+export type PostKind = 'post' | 'pledge' | 'poll';
+
+/* A pledge's four states. The middle one is the whole point:
+   proof is in, but the clock is still running, so NOTHING is final.
+   Verdicts cast while `delivered` are recorded as signal and move zero
+   realness. Only `concluded` and `lapsed` touch the score. */
+export type PledgeStatus = 'open' | 'delivered' | 'concluded' | 'lapsed';
 
 /** Realness lost when a pledge expires with no proof. */
 export const LAPSE_PENALTY = 5;
+
+/* ---------- polls ---------- */
+export const POLL_MIN_OPTIONS = 2;
+export const POLL_MAX_OPTIONS = 6;
+export const POLL_OPTION_MAX = 120;
 
 export interface Profile {
   id: string;
@@ -46,6 +56,39 @@ export interface Comment {
   body: string;
   created_at: string;
   author: Profile;
+}
+
+/* ---------- proof: one entry per upload ----------
+   A pledge used to hold exactly one proof, inline on the post row. A
+   pledge about doing the thing EVERY DAY needs a log, not a single
+   receipt — so proof is now an append-only list, each entry stamped by
+   the server with the day of the pledge window it landed on. The legacy
+   inline columns are still read, and back-filled into this list, so
+   pledges posted before the change keep their receipts. */
+export interface ProofEntry {
+  id: string;
+  body: string | null;
+  image_url: string | null;
+  /** 1-based day of the pledge window. Day 1 is the day it was pledged. */
+  day_index: number;
+  /** Calendar day the entry landed, YYYY-MM-DD. Server-stamped. */
+  day_date: string;
+  created_at: string;
+}
+
+/** One day of a pledge's proof log — several images can share a day. */
+export interface ProofDay {
+  day_index: number;
+  day_date: string;
+  entries: ProofEntry[];
+}
+
+/* ---------- polls ---------- */
+export interface PollOption {
+  id: string;
+  idx: number;
+  label: string;
+  votes: number;
 }
 
 export interface Post {
@@ -69,8 +112,19 @@ export interface Post {
   verdictUp: number;
   verdictDown: number;
   myVerdict: 1 | -1 | 0;
+  /** When the pledge concluded and its realness was actually applied.
+      Null while the clock still runs — verdicts before this are signal only. */
+  settled_at: string | null;
+  /** The realness the settlement moved. Zero until settled. */
+  settled_delta: number;
+  /** The proof log, oldest first. Empty on a pledge with nothing shown yet. */
+  proofs: ProofEntry[];
+  /* poll fields — `deadline` doubles as the poll's close time */
+  poll: PollOption[];
+  myVote: string | null;
+  voteTotal: number;
   /** Set by the ranker: why this item is placed where it is. */
-  whyRanked?: 'verdict' | 'closing' | 'unanswered' | null;
+  whyRanked?: 'verdict' | 'closing' | 'unanswered' | 'unvoted' | null;
 }
 
 /** One member's reactions to one post — for the who-reacted panel. */
@@ -84,8 +138,10 @@ export interface CheckPledge {
   deadline: string | null;
   proof_at: string | null;
   lapsed: boolean;
+  settled_at: string | null;
+  settled_delta: number;
   author: Profile;
-  /* the conclusion: verdicts move points, lapses drain them */
+  /* the running tally. It only becomes the score at the deadline. */
   verdictUp: number;
   verdictDown: number;
   myVerdict: 1 | -1 | 0;
@@ -98,11 +154,11 @@ export interface CheckEntry {
 }
 
 /* ---------- notifications ---------- */
-export type NotifKind = 'reaction' | 'comment' | 'check' | 'verdict' | 'proof' | 'lapse';
+export type NotifKind = 'reaction' | 'comment' | 'check' | 'verdict' | 'proof' | 'lapse' | 'settled';
 export interface Notification {
   id: string;
   kind: NotifKind;
-  meta: string;              // reaction kind, verdict value, etc.
+  meta: string;              // reaction kind, verdict value, settled delta, etc.
   post_id: string | null;
   excerpt: string;           // first line of the post involved
   seen: boolean;
@@ -119,11 +175,19 @@ export function notifText(n: Notification): string {
     }
     case 'comment': return `${n.actor.name} commented on your post`;
     case 'check': return `${n.actor.name} is checking your pledge — show us`;
+    /* Deliberately not "+1 realness": nothing moves until the clock stops. */
     case 'verdict': return n.meta === '-1'
-      ? `${n.actor.name} judged your proof: Not it (−1 realness)`
-      : `${n.actor.name} judged your proof: Real (+1 realness)`;
-    case 'proof': return `${n.actor.name} delivered proof on a pledge you’re checking — judge it`;
+      ? `${n.actor.name} judged your proof: Not it — counted when the clock stops`
+      : `${n.actor.name} judged your proof: Real — counted when the clock stops`;
+    case 'proof': return `${n.actor.name} added proof to a pledge you’re checking — judge it`;
     case 'lapse': return `Your pledge lapsed with no proof — −${LAPSE_PENALTY} realness`;
+    case 'settled': {
+      const d = Number(n.meta || 0);
+      if (d === 0) return 'Your pledge concluded. The circle stayed quiet — no points either way.';
+      return d > 0
+        ? `Your pledge concluded: the circle ruled real — +${d} realness`
+        : `Your pledge concluded: the circle ruled not it — ${d} realness`;
+    }
   }
 }
 
@@ -141,11 +205,96 @@ export interface SessionUser { id: string; email?: string; }
 export const POST_MAX = 2000;
 export const COMMENT_MAX = 600;
 
-export function pledgeStatus(p: Pick<Post, 'kind' | 'deadline' | 'proof_at' | 'lapsed'>): PledgeStatus | null {
+/* ---------- pledge state ----------
+   The deadline is the only thing that concludes a pledge. Proof landing
+   early does NOT conclude it — that was the bug this replaces: one
+   "Real" used to stamp the card and move the score while the pledge was
+   still, in fact, running, so a daily-proof pledge read as finished on
+   day one. */
+type PledgeShape = { kind: PostKind; deadline: string | null; proof_at: string | null; lapsed: boolean };
+
+export function pledgeStatus(p: PledgeShape): PledgeStatus | null {
   if (p.kind !== 'pledge') return null;
-  if (p.proof_at) return 'delivered';
-  if (p.lapsed || (p.deadline && new Date(p.deadline).getTime() < Date.now())) return 'lapsed';
+  const expired = !!p.deadline && new Date(p.deadline).getTime() <= Date.now();
+  if (p.proof_at) return expired ? 'concluded' : 'delivered';
+  if (p.lapsed || expired) return 'lapsed';
   return 'open';
+}
+
+/** True while the pledge is still running — verdicts are signal, not score. */
+export function isProvisional(p: PledgeShape): boolean {
+  return pledgeStatus(p) === 'delivered';
+}
+
+/** Can the author still add proof? Every day, right up to the clock. */
+export function canAddProof(p: PledgeShape): boolean {
+  const s = pledgeStatus(p);
+  return s === 'open' || s === 'delivered';
+}
+
+/** Can a member still cast or change a verdict? Until it concludes, yes. */
+export function verdictsOpen(p: PledgeShape): boolean {
+  return pledgeStatus(p) === 'delivered';
+}
+
+/* ---------- poll state ---------- */
+export type PollState = 'live' | 'closed';
+export function pollStatus(p: { kind: PostKind; deadline: string | null }): PollState | null {
+  if (p.kind !== 'poll') return null;
+  if (p.deadline && new Date(p.deadline).getTime() <= Date.now()) return 'closed';
+  return 'live';
+}
+
+/** Share of the vote, 0–100. Zero total reads as zero, not NaN. */
+export function pollPct(votes: number, total: number): number {
+  return total > 0 ? Math.round((votes / total) * 100) : 0;
+}
+
+/* ---------- proof day tagging ----------
+   Day 1 is the calendar day the pledge was posted. Compared on calendar
+   days, not elapsed hours, so a pledge made at 11pm and proven at 1am
+   reads as Day 1 → Day 2, which is what the author actually lived. */
+export function dayIndexOf(pledgeCreatedAt: string, at: string): number {
+  const startOfDay = (iso: string) => {
+    const d = new Date(iso);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  };
+  const days = Math.round((startOfDay(at) - startOfDay(pledgeCreatedAt)) / 86_400_000);
+  return Math.max(1, days + 1);
+}
+
+/** `2026-07-30` — the local calendar day, for the day tag. */
+export function dayKeyOf(iso: string): string {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** "Day 3 · Jul 30" — the tag on every image in the proof log. */
+export function dayTag(entry: Pick<ProofEntry, 'day_index' | 'day_date'>): string {
+  const [y, m, d] = entry.day_date.split('-').map(Number);
+  const when = new Date(y, (m || 1) - 1, d || 1)
+    .toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return `Day ${entry.day_index} · ${when}`;
+}
+
+/** Collapse the proof log into days, oldest first. Several uploads share a day. */
+export function groupProofsByDay(proofs: ProofEntry[]): ProofDay[] {
+  const days = new Map<string, ProofDay>();
+  [...proofs]
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .forEach((e) => {
+      if (!days.has(e.day_date)) {
+        days.set(e.day_date, { day_index: e.day_index, day_date: e.day_date, entries: [] });
+      }
+      days.get(e.day_date)!.entries.push(e);
+    });
+  return [...days.values()].sort((a, b) => a.day_index - b.day_index);
+}
+
+/** How many distinct days the author showed up. The daily-pledge stat. */
+export function proofDayCount(proofs: ProofEntry[]): number {
+  return new Set(proofs.map((p) => p.day_date)).size;
 }
 
 /** Negative realness has a name. Founders understand. */

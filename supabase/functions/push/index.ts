@@ -28,11 +28,21 @@ function line(kind: string, meta: string, actor: string): string {
     }
     case 'comment': return `${actor} commented on your post`;
     case 'check':   return `${actor} is checking your pledge — show us`;
+    /* Deliberately not "+1 realness": a verdict cast while the clock still
+       runs is a running tally worth zero. Only the deadline moves the score. */
     case 'verdict': return meta === '-1'
-      ? `${actor} judged your proof: Not it (−1 realness)`
-      : `${actor} judged your proof: Real (+1 realness)`;
-    case 'proof':   return `${actor} delivered proof on a pledge you’re checking — judge it`;
+      ? `${actor} judged your proof: Not it — counted when the clock stops`
+      : `${actor} judged your proof: Real — counted when the clock stops`;
+    case 'proof':   return `${actor} added proof to a pledge you’re checking — judge it`;
     case 'lapse':   return `Your pledge lapsed with no proof — −${LAPSE_PENALTY} realness`;
+    /* The only push that reports realness actually moving. meta is the delta. */
+    case 'settled': {
+      const d = Number(meta || 0);
+      if (d === 0) return 'Your pledge concluded. The circle stayed quiet — no points either way.';
+      return d > 0
+        ? `Your pledge concluded: the circle ruled real — +${d} realness`
+        : `Your pledge concluded: the circle ruled not it — ${d} realness`;
+    }
     default:        return 'The circle acted on you.';
   }
 }
@@ -87,7 +97,9 @@ Deno.serve(async (req) => {
       webpush.sendNotification(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth_key } },
         payload,
-        { TTL: 3600, urgency: n.kind === 'lapse' || n.kind === 'check' ? 'high' : 'normal' },
+        // 'settled' is the moment realness actually lands, so it rides with the
+        // other two that carry consequence rather than chatter.
+        { TTL: 3600, urgency: ['lapse', 'check', 'settled'].includes(n.kind) ? 'high' : 'normal' },
       )
     ));
 
