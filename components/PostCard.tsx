@@ -9,6 +9,7 @@ import { IconComment, IconReact, ReactionIcon } from './Icon';
 import { Seal, tierOf } from './Seal';
 import { Lightbox, Pop } from './primitives';
 import PledgeBlock from './PledgeBlock';
+import PollBlock from './PollBlock';
 
 /* ---- the who-reacted panel ---- */
 function ReactorsPanel({ postId }: { postId: string }) {
@@ -42,7 +43,9 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
   const [draft, setDraft] = useState('');
   const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const [busy, setBusy] = useState(false);
-  /* the ±N moment: delta float + seal pulse when a verdict lands here */
+  /* the ±N moment: delta float + seal pulse when realness actually moves on
+     this card. A verdict no longer qualifies — verdicts are provisional until
+     the deadline — so PledgeBlock only fires this for a real settlement. */
   const [delta, setDelta] = useState<number | null>(null);
   const [pulse, setPulse] = useState(false);
 
@@ -121,6 +124,7 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
             {post.whyRanked === 'verdict' && <span className="why-chip w-verdict">needs your verdict</span>}
             {post.whyRanked === 'closing' && <span className="why-chip w-closing">closing soon</span>}
             {post.whyRanked === 'unanswered' && <span className="why-chip w-silent">nobody has answered</span>}
+            {post.whyRanked === 'unvoted' && <span className="why-chip w-unvoted">needs your vote</span>}
           </div>
           <div className="post-meta">
             <span className="seat">seat {String(post.author.seat_no).padStart(3, '0')}</span>
@@ -137,6 +141,14 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
       )}
 
       <div className="post-body">{post.body}</div>
+
+      {/* The ballot goes BELOW the body, unlike the pledge strip above it.
+          A pledge strip is status — the clock, the checks — so it reads
+          before the post. A poll's question IS the body, and nobody can
+          answer a question they have not read yet. */}
+      {post.kind === 'poll' && (
+        <PollBlock post={post} meId={meId} onChanged={onChanged || (() => undefined)} />
+      )}
 
       {post.image_url && (
         <Lightbox src={post.image_url} alt="Post image, full size">

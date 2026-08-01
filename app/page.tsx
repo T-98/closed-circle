@@ -176,13 +176,19 @@ export default function Landing() {
             <div className="proof" style={{ margin: 0 }}>
               <div className="proof-top">
                 <span className="proof-label"><IconRealness size={14} /> the receipts</span>
-                <span className="proof-when">delivered 3 days early</span>
+                <span className="proof-when">day 3 of 5 · 3 days shown</span>
               </div>
               <p className="proof-body">Sent Tuesday, three days early. Confirmation attached; the circle works.</p>
               <div className="proof-file" style={{ border: '1px solid var(--border)', borderRadius: 9, marginTop: 11 }}>
                 pallet-friday.jpg · raw footage only
               </div>
-              <span className="proof-stamp" style={{ animation: 'none', position: 'static', display: 'inline-block', marginTop: 12 }}>judged real</span>
+              {/* No stamp here on purpose. Act 3 is showing your work; act 4 is
+                  the ruling. Proof in hand with time left on the clock has not
+                  concluded anything, and this page should not pretend it has. */}
+              <div className="proof-provisional" style={{ marginTop: 12 }}>
+                <span className="proof-tally">3 real · 0 not it</span>
+                <span className="proof-settles">settles in 2d 4h</span>
+              </div>
             </div>
           </div>
         </div>
@@ -196,8 +202,9 @@ export default function Landing() {
             <h2>The circle rules on it.</h2>
             <p className="act-body">
               Real, plus one. Not it, minus one. Realness cannot be bought, farmed or
-              posted for. It only moves when someone who watched you decides whether
-              you delivered.
+              posted for — and it cannot be banked early. Verdicts land while the
+              clock runs, but they are a tally, not a score. Nothing moves until
+              your deadline passes and the pledge is finally settled.
             </p>
             <p className="act-note">below zero we call it pre-revenue. it is funnier when it is not you.</p>
           </div>

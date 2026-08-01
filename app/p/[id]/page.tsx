@@ -31,8 +31,13 @@ export default function PostPage() {
     });
   }, [router, load]);
 
-  const concluded = post && post.kind === 'pledge' && pledgeStatus(post) === 'delivered';
-  const net = post ? post.verdictUp - post.verdictDown : 0;
+  /* The trophy frame belongs to a pledge whose clock has STOPPED. A pledge
+     with proof in but time left is still running — it gets the plain card,
+     because framing it as a closed record is the exact bug this replaces. */
+  const concluded = post && post.kind === 'pledge' && pledgeStatus(post) === 'concluded';
+  /* Once settled, settled_delta is what actually landed on their realness.
+     Before the sweep runs, the live tally is the best available reading. */
+  const net = post ? (post.settled_at ? post.settled_delta : post.verdictUp - post.verdictDown) : 0;
 
   const card = post && (
     <PostCard key={post.id} post={post} canInteract={!!me} meId={me?.id ?? null}

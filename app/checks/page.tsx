@@ -1,7 +1,10 @@
 'use client';
-/* The checks center. A check CONCLUDES here — you cast your verdict on
-   delivered proof (±1), or the lapse drains −5. The record is the record:
-   one vote, no un-voting. */
+/* The checks center. Nothing concludes HERE — the deadline concludes it.
+   While a pledge is provisional the room casts verdicts and may change them,
+   and they move zero realness: a running tally, logged, not counted. When the
+   clock stops, settle_pledges() turns that tally into the ruling, and
+   `settled_delta` is what actually landed on the score. A lapse skips the
+   jury entirely and drains −5. */
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -11,13 +14,23 @@ import AppNav from '@/components/AppNav';
 import Shell from '@/components/Shell';
 import { Seal } from '@/components/Seal';
 import { IconImage, IconRealness, IconX } from '@/components/Icon';
-import { getUser, myChecks, myProfile, setVerdict, submitProof } from '@/lib/data';
-import { CheckEntry, LAPSE_PENALTY, pledgeStatus, timeAgo, timeLeft } from '@/lib/types';
+import { addProofEntry, getUser, myChecks, myProfile, setVerdict } from '@/lib/data';
+import {
+  CheckEntry, CheckPledge, LAPSE_PENALTY, canAddProof, pledgeStatus, timeAgo, timeLeft, verdictsOpen,
+} from '@/lib/types';
 
 const net = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
-/* ---- deliver proof without leaving the checks screen ---- */
-function ProofForm({ postId, onDelivered }: { postId: string; onDelivered: () => void }) {
+/* Everything the clock still owns is ACTIVE: no proof yet, or proof in and
+   still provisional. Proof landing early never finished a check — that was
+   the bug. Only 'concluded' and 'lapsed' belong in the done pile. */
+const isRunning = (p: CheckPledge) => {
+  const s = pledgeStatus(p);
+  return s === 'open' || s === 'delivered';
+};
+
+/* ---- add to the proof log without leaving the checks screen ---- */
+function ProofForm({ postId, hasProof, onDelivered }: { postId: string; hasProof: boolean; onDelivered: () => void }) {
   const [open, setOpen] = useState(false);
   const [body, setBody] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -37,8 +50,12 @@ function ProofForm({ postId, onDelivered }: { postId: string; onDelivered: () =>
     if (busy || (!body.trim() && !file)) return;
     setBusy(true);
     try {
-      await submitProof(postId, body.trim(), file);
-      toast('Receipts delivered. The circle will judge.');
+      /* one entry appended to the log — the server stamps which day of the
+         pledge window it landed on, so the day tag is never ours to guess. */
+      await addProofEntry(postId, body.trim(), file ? [file] : []);
+      toast(hasProof
+        ? 'Added to the log, day-tagged. The clock keeps running.'
+        : 'Receipts delivered. Logged, not counted — the deadline decides.');
       onDelivered();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not deliver proof. Try again.');
@@ -48,16 +65,18 @@ function ProofForm({ postId, onDelivered }: { postId: string; onDelivered: () =>
   if (!open) {
     return (
       <button className="btn btn-green btn-sm" onClick={() => setOpen(true)}>
-        <IconImage size={14} /> Deliver proof
+        <IconImage size={14} /> {hasProof ? 'Add to the log' : 'Deliver proof'}
       </button>
     );
   }
   return (
     <div className="proof proof-form" style={{ margin: '8px 0 0', width: '100%' }}>
       <div className="proof-top">
-        <span className="proof-label" style={{ color: 'var(--fg-muted)' }}><IconRealness size={14} /> show the circle</span>
+        <span className="proof-label" style={{ color: 'var(--fg-muted)' }}>
+          <IconRealness size={14} /> {hasProof ? 'add to the log' : 'show the circle'}
+        </span>
       </div>
-      <textarea value={body} onChange={(ev) => setBody(ev.target.value)} placeholder="What got done. Receipts welcome." maxLength={2000} aria-label="Proof text" />
+      <textarea value={body} onChange={(ev) => setBody(ev.target.value)} placeholder={hasProof ? 'What got done today. Receipts welcome.' : 'What got done. Receipts welcome.'} maxLength={2000} aria-label="Proof text" />
       {preview && (
         <div className="proof-image" style={{ cursor: 'default', marginBottom: 10 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -69,7 +88,7 @@ function ProofForm({ postId, onDelivered }: { postId: string; onDelivered: () =>
         <button className="icon-btn" aria-label="Attach proof image" onClick={() => fileRef.current?.click()}><IconImage /></button>
         <button className="btn-ghost" onClick={() => setOpen(false)}>cancel</button>
         <button className="btn btn-primary btn-sm" style={{ marginLeft: 'auto' }} disabled={busy || (!body.trim() && !file)} onClick={() => void send()}>
-          {busy ? 'Delivering…' : 'Deliver proof'}
+          {busy ? 'Logging…' : hasProof ? 'Add to the log' : 'Deliver proof'}
         </button>
       </div>
     </div>
@@ -94,7 +113,7 @@ function Ledger({ up, down, lapsed }: { up: number; down: number; lapsed?: boole
   );
 }
 
-/* ---- one check row, with its conclusion ---- */
+/* ---- one check row: the running tally while it runs, the ruling once it stops ---- */
 function CheckRow({ e, direction, canDeliver = false, onChanged }: { e: CheckEntry; direction: 'byMe' | 'onMe'; canDeliver?: boolean; onChanged?: () => void }) {
   const st = pledgeStatus(e.pledge);
   const [my, setMy] = useState<1 | -1 | 0>(e.pledge.myVerdict);
@@ -102,22 +121,43 @@ function CheckRow({ e, direction, canDeliver = false, onChanged }: { e: CheckEnt
   const [down, setDown] = useState(e.pledge.verdictDown);
   const [busy, setBusy] = useState(false);
 
-  async function conclude(v: 1 | -1) {
-    if (busy || my !== 0) return; /* the record is the record */
+  /* A verdict cast while the pledge is provisional is signal, not score, so it
+     is changeable — "one vote, no un-voting" belonged to the world where the
+     first verdict moved the points. The deadline moves them now, so the only
+     thing that is truly final is the ruling. */
+  async function rule(v: 1 | -1) {
+    if (busy || !verdictsOpen(e.pledge) || my === v) return;
+    const prev = my;
     setBusy(true);
     setMy(v);
+    if (prev === 1) setUp((n) => n - 1);
+    if (prev === -1) setDown((n) => n - 1);
     if (v === 1) setUp((n) => n + 1); else setDown((n) => n + 1);
     toast(v === 1
-      ? `Verdict cast: Real. +1 realness to ${e.other.name}.`
-      : 'Verdict cast: Not it. −1. Say why in the thread.');
+      ? 'Real — logged, not counted. It lands when the clock stops.'
+      : 'Not it — logged, not counted. Say why in the thread.');
     try {
-      await setVerdict(e.pledge.id, v, 0);
+      await setVerdict(e.pledge.id, v, prev);
     } catch (err) {
-      setMy(0);
+      /* put the tally back exactly where it was, both directions */
+      setMy(prev);
       if (v === 1) setUp((n) => n - 1); else setDown((n) => n - 1);
+      if (prev === 1) setUp((n) => n + 1);
+      if (prev === -1) setDown((n) => n + 1);
       toast.error(err instanceof Error ? err.message : 'Verdict did not land.');
     } finally { setBusy(false); }
   }
+
+  const delta = e.pledge.settled_delta;
+  /* the deadline is behind us but settle_pledges() hasn't swept yet — the
+     tally is frozen and still worth nothing. */
+  const awaitingSweep = st === 'concluded' && !e.pledge.settled_at;
+  const ruling = delta > 0 ? 'the circle ruled real'
+    : delta < 0 ? 'the circle ruled not it'
+      : 'the circle stayed quiet';
+  /* the pill takes its colour from what actually landed, so a quiet conclusion
+     stays the bare neutral pill instead of borrowing the green. */
+  const concludedTone = awaitingSweep || delta === 0 ? '' : delta < 0 ? ' s-lapsed' : ' s-delivered';
 
   return (
     <div className="check-row">
@@ -129,42 +169,58 @@ function CheckRow({ e, direction, canDeliver = false, onChanged }: { e: CheckEnt
           <b><Link href={`/u/${e.other.handle}`}>{e.other.name}</Link></b>
           <span className="check-when">checked {timeAgo(e.checked_at)} ago</span>
           {st === 'open' && e.pledge.deadline && <span className="status-pill s-open">{timeLeft(e.pledge.deadline)}</span>}
-          {st === 'delivered' && <span className="status-pill s-delivered">proof delivered</span>}
+          {/* proof is in and the pill stays amber on purpose: the clock, not the
+              receipt, decides what this is worth. */}
+          {st === 'delivered' && (
+            <span className="status-pill s-open">
+              proof in · {e.pledge.deadline ? timeLeft(e.pledge.deadline) : 'still running'}
+            </span>
+          )}
+          {st === 'concluded' && (
+            <span className={`status-pill${concludedTone}`}>
+              {awaitingSweep ? 'clock stopped'
+                : delta === 0 ? 'concluded · no points'
+                  : `concluded ${net(delta)}`}
+            </span>
+          )}
           {st === 'lapsed' && <span className="status-pill s-lapsed">lapsed −{LAPSE_PENALTY}</span>}
         </div>
         <Link href={`/p/${e.pledge.id}`} className="check-body">{e.pledge.body}</Link>
 
         {st === 'open' && direction === 'byMe' && (
           <div className="check-conclude">
-            <span className="check-net">open — concluded by proof, or by the clock</span>
+            <span className="check-net">open — the deadline concludes this, not the first receipt</span>
           </div>
         )}
 
         {st === 'open' && direction === 'onMe' && (
           <div className="check-conclude">
             {canDeliver
-              ? <ProofForm postId={e.pledge.id} onDelivered={() => onChanged?.()} />
-              : <span className="check-net">open — deliver proof before the clock runs out</span>}
+              ? <ProofForm postId={e.pledge.id} hasProof={false} onDelivered={() => onChanged?.()} />
+              : <span className="check-net">open — start the log before the clock runs out</span>}
           </div>
         )}
 
+        {/* provisional: this row is the whole reason the page exists — it still
+            wants your verdict, and it still isn't over. */}
         {st === 'delivered' && direction === 'byMe' && (
           <>
             <div className="check-conclude">
-              {my === 0 ? (
-                <>
-                  <button className={`pv-chip v-real`} disabled={busy} onClick={() => void conclude(1)}>
-                    <IconRealness /> Real {up > 0 ? up : ''}
-                  </button>
-                  <button className={`pv-chip v-notit`} disabled={busy} onClick={() => void conclude(-1)}>
-                    <IconX size={12} /> Not it {down > 0 ? down : ''}
-                  </button>
-                  <span className="check-net">awaiting your verdict · circle net <b className={up - down < 0 ? 'neg' : 'pos'}>{net(up - down)}</b></span>
-                </>
-              ) : (
-                <span className="check-net">
-                  concluded — you gave <b className={my === 1 ? 'pos' : 'neg'}>{net(my)}</b> · circle net <b className={up - down < 0 ? 'neg' : 'pos'}>{net(up - down)}</b>
-                </span>
+              <button className={`pv-chip v-real${my === 1 ? ' on' : ''}`} disabled={busy} onClick={() => void rule(1)}>
+                <IconRealness /> Real {up > 0 ? up : ''}
+              </button>
+              <button className={`pv-chip v-notit${my === -1 ? ' on' : ''}`} disabled={busy} onClick={() => void rule(-1)}>
+                <IconX size={12} /> Not it {down > 0 ? down : ''}
+              </button>
+              <span className="check-net">
+                {my === 0 ? (
+                  <>running tally · circle net <b className={up - down < 0 ? 'neg' : 'pos'}>{net(up - down)}</b> — nothing has moved</>
+                ) : (
+                  <>logged, not counted · you say <b className={my === 1 ? 'pos' : 'neg'}>{net(my)}</b> · change it while the clock runs</>
+                )}
+              </span>
+              {e.pledge.deadline && (
+                <span className="proof-settles">counts when the clock stops · <b>{timeLeft(e.pledge.deadline)}</b></span>
               )}
             </div>
             <Ledger up={up} down={down} />
@@ -175,10 +231,45 @@ function CheckRow({ e, direction, canDeliver = false, onChanged }: { e: CheckEnt
           <>
             <div className="check-conclude">
               <span className="check-net">
-                you delivered · verdicts: <b className="pos">+{up}</b> / <b className="neg">−{down}</b> → net{' '}
-                <b className={up - down < 0 ? 'neg' : 'pos'}>{net(up - down)} realness</b>
+                your log is in · running tally <b className="pos">+{up}</b> / <b className="neg">−{down}</b> — no realness yet
               </span>
+              {e.pledge.deadline && (
+                <span className="proof-settles">settles when the clock stops · <b>{timeLeft(e.pledge.deadline)}</b></span>
+              )}
             </div>
+            {/* the log stays open every day, right up to the clock */}
+            {canDeliver && (
+              <div className="check-conclude">
+                <ProofForm postId={e.pledge.id} hasProof onDelivered={() => onChanged?.()} />
+              </div>
+            )}
+            <Ledger up={up} down={down} />
+          </>
+        )}
+
+        {st === 'concluded' && (
+          <>
+            {awaitingSweep ? (
+              <div className="check-conclude">
+                <span className="check-net">
+                  the clock stopped · the tally closed at <b className="pos">+{up}</b> / <b className="neg">−{down}</b> — points land on the next sweep
+                </span>
+              </div>
+            ) : (
+              <div className={`settled-block${delta < 0 ? ' neg' : ''}`}>
+                <span>{net(delta)}</span>
+                <div>
+                  <b>{ruling}</b>
+                  <i>
+                    +{up} / −{down}
+                    {direction === 'byMe'
+                      ? ` · you gave ${my === 0 ? 'nothing' : net(my)}`
+                      : ' · landed on your realness'}
+                    {e.pledge.settled_at ? ` · ${timeAgo(e.pledge.settled_at)} ago` : ''}
+                  </i>
+                </div>
+              </div>
+            )}
             <Ledger up={up} down={down} />
           </>
         )}
@@ -197,7 +288,9 @@ function CheckRow({ e, direction, canDeliver = false, onChanged }: { e: CheckEnt
 }
 
 function ActiveSection({ entries, direction, onChanged }: { entries: CheckEntry[]; direction: 'byMe' | 'onMe'; onChanged: () => void }) {
-  const active = entries.filter((e) => pledgeStatus(e.pledge) === 'open');
+  const active = entries.filter((e) => isRunning(e.pledge));
+  /* one proof form per pledge, on its first row — the same pledge shows up once
+     for every person checking it, and the author only needs one way in. */
   const firstOfPledge = new Set<string>();
   const deliverHere = new Set<number>();
   active.forEach((e, i) => {
@@ -215,24 +308,24 @@ function ActiveSection({ entries, direction, onChanged }: { entries: CheckEntry[
       )}
       {active.map((e, i) => (
         <CheckRow key={`${e.pledge.id}-${e.other.id}-${i}`} e={e} direction={direction}
-          canDeliver={direction === 'onMe' && deliverHere.has(i)} onChanged={onChanged} />
+          canDeliver={direction === 'onMe' && canAddProof(e.pledge) && deliverHere.has(i)} onChanged={onChanged} />
       ))}
     </>
   );
 }
 
 function ConcludedSection({ byMe, onMe }: { byMe: CheckEntry[]; onMe: CheckEntry[] }) {
-  const settledBy = byMe.filter((e) => pledgeStatus(e.pledge) !== 'open');
-  const settledOn = onMe.filter((e) => pledgeStatus(e.pledge) !== 'open');
+  const doneBy = byMe.filter((e) => !isRunning(e.pledge));
+  const doneOn = onMe.filter((e) => !isRunning(e.pledge));
   return (
     <>
       <div className="sec-label tone-green">you were checking</div>
-      {settledBy.length === 0 && <p className="sec-empty">Nothing concluded yet on your side of the table.</p>}
-      {settledBy.map((e, i) => <CheckRow key={`${e.pledge.id}-${e.other.id}-b${i}`} e={e} direction="byMe" />)}
+      {doneBy.length === 0 && <p className="sec-empty">Nothing has reached its deadline on your side of the table. Proof isn’t the finish line — the clock is.</p>}
+      {doneBy.map((e, i) => <CheckRow key={`${e.pledge.id}-${e.other.id}-b${i}`} e={e} direction="byMe" />)}
 
       <div className="sec-label tone-green">checking you</div>
-      {settledOn.length === 0 && <p className="sec-empty">No concluded checks on you yet. Every open one ends here — verdicts cast, or the clock’s −{LAPSE_PENALTY}.</p>}
-      {settledOn.map((e, i) => <CheckRow key={`${e.pledge.id}-${e.other.id}-o${i}`} e={e} direction="onMe" />)}
+      {doneOn.length === 0 && <p className="sec-empty">No concluded checks on you yet. Every active one ends at its deadline — the tally becomes the ruling, or the clock takes −{LAPSE_PENALTY}.</p>}
+      {doneOn.map((e, i) => <CheckRow key={`${e.pledge.id}-${e.other.id}-o${i}`} e={e} direction="onMe" />)}
     </>
   );
 }
@@ -256,10 +349,10 @@ export default function ChecksPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 
-  const activeBy = checks ? checks.byMe.filter((e) => pledgeStatus(e.pledge) === 'open').length : 0;
-  const activeOn = checks ? checks.onMe.filter((e) => pledgeStatus(e.pledge) === 'open').length : 0;
+  const activeBy = checks ? checks.byMe.filter((e) => isRunning(e.pledge)).length : 0;
+  const activeOn = checks ? checks.onMe.filter((e) => isRunning(e.pledge)).length : 0;
   const concludedN = checks
-    ? checks.byMe.filter((e) => pledgeStatus(e.pledge) !== 'open').length + checks.onMe.filter((e) => pledgeStatus(e.pledge) !== 'open').length
+    ? checks.byMe.filter((e) => !isRunning(e.pledge)).length + checks.onMe.filter((e) => !isRunning(e.pledge)).length
     : 0;
 
   return (
@@ -269,7 +362,7 @@ export default function ChecksPage() {
         <div className="feed-surface">
           <div className="page-head">
             <h1>Realness checks</h1>
-            <p>Who you’re holding to their word, and who’s holding you to yours. Verdicts conclude a check — and move the points.</p>
+            <p>Who you’re holding to their word, and who’s holding you to yours. Verdicts are the running tally — the deadline is what moves the points.</p>
           </div>
 
           {err && (

@@ -4,7 +4,7 @@
 import { DEMO_MODE, supabase } from './supabase/client';
 import { demo } from './demo';
 import { rankFeed } from './rank';
-import { CheckEntry, Comment, MyInvite, Notification, Post, Profile, ReactionKind, Reactor, SeatStats } from './types';
+import { CheckEntry, Comment, MyInvite, Notification, PollOption, Post, Profile, ProofEntry, ReactionKind, Reactor, SeatStats, dayIndexOf, dayKeyOf } from './types';
 
 export { DEMO_MODE };
 
@@ -99,7 +99,11 @@ export async function uploadImage(file: File, kind: 'post' | 'avatar' | 'cover')
   const user = await getUser();
   if (!user) throw new Error('not signed in');
   const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
-  const path = `${user.id}/${kind}-${Date.now()}.${ext}`;
+  /* A proof day can carry several images, uploaded in parallel — the
+     millisecond alone is not unique, and `upsert: true` would then quietly
+     overwrite the first shot with the second. The random token makes every
+     object its own path. */
+  const path = `${user.id}/${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const { error } = await supabase().storage.from('images').upload(path, file, { upsert: true });
   if (error) fail('uploading the image', error);
   return supabase().storage.from('images').getPublicUrl(path).data.publicUrl;
@@ -137,7 +141,7 @@ export async function mintInvite(): Promise<string> {
 /* NOTE the !author_id hint: posts↔profiles have several relationship paths
    (direct FK + the reaction/check/verdict junction tables), so the embed
    must name its column or PostgREST refuses to guess. */
-const POST_SELECT = '*, author:profiles!author_id(*), comments(count), post_reactions(kind, user_id), pledge_checks(user_id), pledge_verdicts(user_id, value)';
+const POST_SELECT = '*, author:profiles!author_id(*), comments(count), post_reactions(kind, user_id), pledge_checks(user_id), pledge_verdicts(user_id, value), pledge_proofs(id, body, image_url, day_index, day_date, created_at), poll_options(id, idx, label), poll_votes(user_id, option_id)';
 
 function shapePost(row: any, myId: string | null): Post {
   const counts: Record<ReactionKind, number> = { respect: 0, real: 0, felt: 0, ship: 0, cap: 0, cope: 0, cooked: 0 };
@@ -148,6 +152,43 @@ function shapePost(row: any, myId: string | null): Post {
   });
   const checks = row.pledge_checks || [];
   const verdicts = row.pledge_verdicts || [];
+
+  /* The proof log, oldest first — a daily pledge is read top to bottom.
+     day_date arrives as a plain 'YYYY-MM-DD' string and stays one: turning it
+     into a Date would drag it through the browser's timezone and slide the day
+     tag by one for anyone west of the server. */
+  let proofs: ProofEntry[] = (row.pledge_proofs || [])
+    .map((p: any): ProofEntry => ({
+      id: p.id, body: p.body ?? null, image_url: p.image_url ?? null,
+      day_index: p.day_index, day_date: p.day_date, created_at: p.created_at,
+    }))
+    .sort((a: ProofEntry, b: ProofEntry) => a.created_at.localeCompare(b.created_at));
+
+  /* Old pledges kept their single proof inline on this row. The migration
+     back-fills those into pledge_proofs, but a client running against a
+     database that has not been pushed yet must still render the receipt it
+     has — so synthesise the one entry and stamp its day the way the server
+     would. Legacy proof always lands on the day it was delivered. */
+  if (proofs.length === 0 && row.proof_at) {
+    proofs = [{
+      id: `legacy-${row.id}`,
+      body: row.proof_body ?? null,
+      image_url: row.proof_image_url ?? null,
+      day_index: dayIndexOf(row.created_at, row.proof_at),
+      day_date: dayKeyOf(row.proof_at),
+      created_at: row.proof_at,
+    }];
+  }
+
+  /* Poll options in the author's order, each carrying its own tally. */
+  const pollVotes = row.poll_votes || [];
+  const poll: PollOption[] = (row.poll_options || [])
+    .map((o: any): PollOption => ({
+      id: o.id, idx: o.idx, label: o.label,
+      votes: pollVotes.filter((v: any) => v.option_id === o.id).length,
+    }))
+    .sort((a: PollOption, b: PollOption) => a.idx - b.idx);
+
   return {
     id: row.id, kind: row.kind || 'post', body: row.body, image_url: row.image_url, created_at: row.created_at,
     author: row.author as Profile, reactions: counts, myReactions: mine,
@@ -158,6 +199,12 @@ function shapePost(row: any, myId: string | null): Post {
     verdictUp: verdicts.filter((v: any) => v.value === 1).length,
     verdictDown: verdicts.filter((v: any) => v.value === -1).length,
     myVerdict: (myId && (verdicts.find((v: any) => v.user_id === myId)?.value ?? 0)) as 1 | -1 | 0,
+    /* null while the clock runs: the verdicts above are a tally, not a score */
+    settled_at: row.settled_at ?? null, settled_delta: row.settled_delta ?? 0,
+    proofs,
+    poll,
+    myVote: (myId && (pollVotes.find((v: any) => v.user_id === myId)?.option_id ?? null)) || null,
+    voteTotal: pollVotes.length,
   };
 }
 
@@ -166,7 +213,11 @@ export async function getFeed(): Promise<Post[]> {
     const u = await demo.getUser();
     return rankFeed(await demo.feed(), u?.id ?? null);
   }
-  await supabase().rpc('settle_pledges').then(() => undefined, () => undefined); // lapse overdue pledges + drain realness
+  /* The single write path for pledge realness: this concludes every pledge
+     whose clock ran out — applying the verdict tally, or the lapse penalty —
+     before we read the rows back. Errors are swallowed on purpose: a member
+     with no permission to settle still gets a feed. */
+  await supabase().rpc('settle_pledges').then(() => undefined, () => undefined);
   const user = await getUser();
   const { data, error } = await supabase()
     .from('posts').select(POST_SELECT)
@@ -179,6 +230,12 @@ export async function getFeed(): Promise<Post[]> {
 /** One post by id — the permalink behind notifications. */
 export async function getPost(id: string): Promise<Post | null> {
   if (DEMO_MODE) return demo.post(id);
+  /* Settle before reading here too, not only in getFeed. A permalink is a
+     legitimate first entry point, and without this a pledge whose clock ran
+     out one minute ago renders its conclusion — stamp, and a ledger line
+     claiming the realness was counted — while settled_at is still null and
+     nothing has moved. Same swallow-on-error rule as the feed. */
+  await supabase().rpc('settle_pledges').then(() => undefined, () => undefined);
   const user = await getUser();
   const { data, error } = await supabase()
     .from('posts').select(POST_SELECT).eq('id', id).maybeSingle();
@@ -190,6 +247,9 @@ export async function postsByAuthor(handle: string): Promise<Post[]> {
   if (DEMO_MODE) return demo.postsByAuthor(handle);
   const prof = await profileByHandle(handle);
   if (!prof) return [];
+  /* The profile shows pledge cards and the realness ledger side by side, so
+     an unsettled pledge here reads as a score the number does not agree with. */
+  await supabase().rpc('settle_pledges').then(() => undefined, () => undefined);
   const user = await getUser();
   const { data } = await supabase()
     .from('posts').select(POST_SELECT)
@@ -215,6 +275,34 @@ export async function createPost(body: string, imageFile: File | null, deadline:
   if (error) fail(deadline ? 'creating the pledge' : 'creating the post', error);
 }
 
+/* ---------------- polls ---------------- */
+
+/** Ask the room. The post row and its options are written by one RPC, in one
+    transaction, so a poll can never exist with nothing to vote on. The close
+    time is stored in `deadline` — same column the pledge clock uses. */
+export async function createPoll(body: string, options: string[], closesAt: string | null): Promise<void> {
+  if (DEMO_MODE) { demo.createPoll(body, options, closesAt); return; }
+  const { error } = await supabase().rpc('create_poll', {
+    p_body: body, p_image_url: null, p_options: options, p_closes_at: closesAt,
+  });
+  if (error) fail('creating the poll', error);
+}
+
+/** One vote per member per poll. The primary key is (post_id, user_id), so
+    changing your mind is a delete then an insert — same shape as setVerdict.
+    A null option withdraws the vote and leaves no row behind. */
+export async function castVote(postId: string, optionId: string | null): Promise<void> {
+  if (DEMO_MODE) { demo.castVote(postId, optionId); return; }
+  const user = await getUser();
+  if (!user) throw new Error('not signed in');
+  const { error: undo } = await supabase().from('poll_votes').delete().match({ post_id: postId, user_id: user.id });
+  if (undo) fail('withdrawing your vote', undo);
+  if (optionId) {
+    const { error } = await supabase().from('poll_votes').insert({ post_id: postId, user_id: user.id, option_id: optionId });
+    if (error) fail('casting your vote', error);
+  }
+}
+
 /* ---------------- realness ---------------- */
 
 export async function realnessCheck(postId: string): Promise<void> {
@@ -225,19 +313,32 @@ export async function realnessCheck(postId: string): Promise<void> {
   if (error) fail('realness check', error);
 }
 
-export async function submitProof(postId: string, body: string, imageFile: File | null): Promise<void> {
+/** Append one entry to a pledge's proof log — a day's worth of receipts.
+    Every image becomes its own row sharing the day; the note rides the first
+    one. Which day of the pledge window it is is decided SERVER-side, so
+    nobody can back-date a day they missed. */
+export async function addProofEntry(postId: string, body: string, files: File[]): Promise<void> {
   if (DEMO_MODE) {
-    let dataUrl: string | null = null;
-    if (imageFile) dataUrl = await uploadImage(imageFile, 'post');
-    demo.submitProof(postId, body, dataUrl);
+    /* in demo mode uploadImage just reads the file into a data URL */
+    const dataUrls = await Promise.all(files.map((f) => uploadImage(f, 'post')));
+    demo.addProofEntry(postId, body, dataUrls);
     return;
   }
-  let proof_image_url: string | null = null;
-  if (imageFile) proof_image_url = await uploadImage(imageFile, 'post');
-  const { error } = await supabase().from('posts')
-    .update({ proof_body: body, proof_image_url, proof_at: new Date().toISOString() })
-    .eq('id', postId);
-  if (error) fail('delivering proof', error);
+  /* Upload in parallel: a five-image day should cost one round trip's
+     latency, not five in a row. Promise.all keeps the order the author
+     picked, which is the order the day renders in. */
+  const urls = await Promise.all(files.map((f) => uploadImage(f, 'post')));
+  const { error } = await supabase().rpc('add_proof_entry', {
+    p_post_id: postId, p_body: body, p_image_urls: urls,
+  });
+  if (error) fail('adding your proof', error);
+}
+
+/** The old one-shot proof call, kept so nothing that still uses it breaks.
+    The direct posts-row update is gone: proof is an append-only log now, and
+    only the RPC can stamp an entry with its day of the window. */
+export async function submitProof(postId: string, body: string, imageFile: File | null): Promise<void> {
+  return addProofEntry(postId, body, imageFile ? [imageFile] : []);
 }
 
 export async function setVerdict(postId: string, value: 1 | -1, prev: 1 | -1 | 0): Promise<void> {
@@ -256,7 +357,7 @@ export async function setVerdict(postId: string, value: 1 | -1, prev: 1 | -1 | 0
 
 /* ---------------- the checks center ---------------- */
 
-const CHECK_PLEDGE = 'id, body, kind, deadline, proof_at, lapsed, author:profiles!author_id(*), pledge_verdicts(user_id, value)';
+const CHECK_PLEDGE = 'id, body, kind, deadline, proof_at, lapsed, settled_at, settled_delta, author:profiles!author_id(*), pledge_verdicts(user_id, value)';
 
 /** Every check I've placed, and every check placed on me. */
 export async function myChecks(): Promise<{ byMe: CheckEntry[]; onMe: CheckEntry[] }> {
@@ -283,6 +384,9 @@ export async function myChecks(): Promise<{ byMe: CheckEntry[]; onMe: CheckEntry
       pledge: {
         id: row.post.id, body: row.post.body, kind: row.post.kind, deadline: row.post.deadline,
         proof_at: row.post.proof_at, lapsed: row.post.lapsed, author: row.post.author,
+        /* the checks center shows the same distinction the card does: a tally
+           while the clock runs, a settled delta once it stopped */
+        settled_at: row.post.settled_at ?? null, settled_delta: row.post.settled_delta ?? 0,
         verdictUp: verdicts.filter((v: any) => v.value === 1).length,
         verdictDown: verdicts.filter((v: any) => v.value === -1).length,
         myVerdict: (verdicts.find((v: any) => v.user_id === user.id)?.value ?? 0) as 1 | -1 | 0,
