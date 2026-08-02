@@ -1,4 +1,7 @@
 node_modules/
+# ...and as a symlink: the trailing-slash pattern above matches directories
+# only, so a `ln -s` into a worktree for typechecking slipped past it once.
+node_modules
 .next/
 .env*.local
 .vercel

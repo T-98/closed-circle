@@ -52,6 +52,10 @@ export default function ProfilePage() {
   const [prof, setProf] = useState<Profile | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [meId, setMeId] = useState<string | null>(null);
+  /* Only for highlighting a mention of the viewer inside a body. Held apart
+     from meId because the gate below needs the session, not the profile row —
+     a member mid-onboarding has the first and not yet the second. */
+  const [meHandle, setMeHandle] = useState<string | null>(null);
   const [checksTaken, setChecksTaken] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ name: '', handle: '', headline: '', bio: '' });
@@ -72,6 +76,8 @@ export default function ProfilePage() {
     void getUser().then(async (u) => {
       if (!u) { router.replace('/'); return; }
       setMeId(u.id);
+      /* Not awaited: the posts are the page, the self-highlight is a tint. */
+      void myProfile().then((p) => setMeHandle(p?.handle ?? null));
       await load();
     });
   }, [router, load]);
@@ -252,7 +258,7 @@ export default function ProfilePage() {
 
             <Tabs.Content value="all">
               <div className="feed-surface">
-                {posts.map((p) => <PostCard key={p.id} post={p} canInteract={!!meId} meId={meId} onChanged={() => void load()} />)}
+                {posts.map((p) => <PostCard key={p.id} post={p} canInteract={!!meId} meId={meId} meHandle={meHandle} onChanged={() => void load()} />)}
                 {posts.length === 0 && (
                   <p className="sec-empty">{isMe ? 'Nothing on the record yet. Say the true thing first.' : 'Nothing on the record yet.'}</p>
                 )}
@@ -261,7 +267,7 @@ export default function ProfilePage() {
 
             <Tabs.Content value="pledges">
               <div className="feed-surface">
-                {pledges.map((p) => <PostCard key={p.id} post={p} canInteract={!!meId} meId={meId} onChanged={() => void load()} />)}
+                {pledges.map((p) => <PostCard key={p.id} post={p} canInteract={!!meId} meId={meId} meHandle={meHandle} onChanged={() => void load()} />)}
                 {pledges.length === 0 && (
                   <p className="sec-empty">
                     {isMe ? 'No pledges yet. Nothing is at stake, which is its own kind of answer.' : 'They have not put a clock on anything yet.'}
@@ -272,7 +278,7 @@ export default function ProfilePage() {
 
             <Tabs.Content value="receipts">
               <div className="feed-surface">
-                {receipts.map((p) => <PostCard key={p.id} post={p} canInteract={!!meId} meId={meId} onChanged={() => void load()} />)}
+                {receipts.map((p) => <PostCard key={p.id} post={p} canInteract={!!meId} meId={meId} meHandle={meHandle} onChanged={() => void load()} />)}
                 {receipts.length === 0 && (
                   <p className="sec-empty">
                     {isMe ? 'No delivered proof yet. This is the tab worth filling.' : 'Nothing delivered yet.'}

@@ -117,6 +117,20 @@ export async function topRealness(): Promise<Profile[]> {
   return (data || []) as Profile[];
 }
 
+/** The whole room, by name — the roster the @ autocomplete searches.
+    Seated members only: an unclaimed seat has no handle to mention.
+    Capped at the seat cap so this can never become an unbounded read —
+    500 IS the room, and the limit is a floor under a schema surprise
+    rather than pagination we would ever need. */
+export async function members(): Promise<Profile[]> {
+  if (DEMO_MODE) return demo.members();
+  const { data, error } = await supabase()
+    .from('profiles').select('*').not('seat_no', 'is', null)
+    .order('name', { ascending: true }).limit(500);
+  if (error) fail('loading the member list', error);
+  return (data || []) as Profile[];
+}
+
 /* ---------------- the one invite ---------------- */
 
 /** My invite, if I've minted it. One per member, enforced in the database. */
@@ -134,6 +148,28 @@ export async function mintInvite(): Promise<string> {
   const { data, error } = await supabase().rpc('mint_invite');
   if (error) fail('minting your invite', error);
   return data as string;
+}
+
+/* ---------------- mentions ----------------
+   Note what is NOT here: no mention list, no recipient ids, no fan-out call.
+   Triggers on posts and comments parse `@handle` / `@everyone` out of the
+   stored body themselves — see the note above createPost. The only thing the
+   client needs from the database is whether a broadcast is currently allowed,
+   so the composer can say so before someone writes three paragraphs. */
+
+/** When I'm next allowed to @everyone — an ISO timestamp, or null if right now.
+    One broadcast per member per EVERYONE_COOLDOWN_HOURS; the database is what
+    actually holds that line. */
+export async function canBlastEveryone(): Promise<string | null> {
+  if (DEMO_MODE) return demo.canBlastEveryone();
+  const { data, error } = await supabase().rpc('can_blast_everyone');
+  /* No fail() on purpose. This read only drives a warning label — the real
+     limit lives in fan_mentions(), which silently skips a throttled blast
+     whatever this call returned. Throwing here would turn a cosmetic hiccup
+     into a member losing their writing, so a failure reads as "allowed" and
+     the worst case is an unannounced skip instead of a rejected post. */
+  if (error) return null;
+  return (data as string | null) ?? null;
 }
 
 /* ---------------- posts ---------------- */
@@ -257,6 +293,13 @@ export async function postsByAuthor(handle: string): Promise<Post[]> {
   return (data || []).map((r) => shapePost(r, user?.id ?? null));
 }
 
+/* Mentions ride along in `body` and nowhere else — do not go looking for the
+   client-side plumbing, there isn't any. An after-insert trigger on posts
+   (and one on comments, behind addComment) parses the stored body and fans the
+   notifications out from inside the database. That is deliberate: if this call
+   sent the recipient list, anyone could POST a payload naming all 500 members
+   without ever typing an @, and the composer's cooldown warning would be the
+   only thing standing in their way. */
 export async function createPost(body: string, imageFile: File | null, deadline: string | null = null): Promise<void> {
   if (DEMO_MODE) {
     let dataUrl: string | null = null;

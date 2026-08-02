@@ -67,7 +67,9 @@ export default function FeedPage() {
             </div>
           )}
 
-          {posts?.map((p) => <PostCard key={p.id} post={p} canInteract={!!me} meId={me?.id ?? null} onChanged={refresh} />)}
+          {/* meHandle rides down from here so a mention of YOU stands out in the
+              body. The page already holds the profile, so no card fetches it. */}
+          {posts?.map((p) => <PostCard key={p.id} post={p} canInteract={!!me} meId={me?.id ?? null} meHandle={me?.handle ?? null} onChanged={refresh} />)}
 
           {posts && posts.length === 0 && !loadError && (
             <div className="empty">

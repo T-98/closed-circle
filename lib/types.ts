@@ -153,8 +153,60 @@ export interface CheckEntry {
   checked_at: string;
 }
 
+/* ---------- mentions ----------
+   `@handle` taps one member on the shoulder; `@everyone` taps all 500.
+   The second one is a loaded gun in a room this size, so it is rate
+   limited per member, and a post cannot smuggle a broadcast past that
+   limit by naming twenty people individually either.
+
+   Parsing happens in the DATABASE, from the stored body, not from a list
+   the client hands over — otherwise anyone could POST a mention payload
+   naming everybody without typing a single @. These helpers exist so the
+   composer can preview and warn using the same rules the trigger will
+   apply; the SQL is the authority. */
+export const EVERYONE_HANDLE = 'everyone';
+/** One broadcast per member per day. Tune or lift — see the migration. */
+export const EVERYONE_COOLDOWN_HOURS = 24;
+/** Naming people one by one must not become an unthrottled @everyone. */
+export const MENTION_MAX_USERS = 10;
+
+/* Mirrors the Postgres pattern. Leading boundary keeps `foo@bar.com` from
+   reading as a mention of `bar`; handles match the profiles constraint
+   `^[a-z0-9-]{2,30}$`. Postgres has no lookbehind, hence a captured
+   boundary group rather than `(?<!...)`. */
+/* `/` is in the excluded boundary set so a pasted URL does not mention anybody:
+   `x.com/@ana` is a link, not a summons. MUST stay byte-identical to the
+   pattern in fan_mentions() — if they drift, the composer previews one thing
+   and the trigger fires another. */
+export const MENTION_RE = /(^|[^A-Za-z0-9_/])@([A-Za-z0-9-]{2,30})/g;
+
+export interface ParsedMentions {
+  /** Distinct lowercased handles, in first-appearance order, capped. */
+  handles: string[];
+  everyone: boolean;
+  /** Handles dropped by MENTION_MAX_USERS — surfaced, never silent. */
+  overflow: string[];
+}
+
+export function parseMentions(body: string): ParsedMentions {
+  const seen: string[] = [];
+  let everyone = false;
+  for (const m of body.matchAll(MENTION_RE)) {
+    const h = m[2].toLowerCase();
+    if (h === EVERYONE_HANDLE) { everyone = true; continue; }
+    if (!seen.includes(h)) seen.push(h);
+  }
+  return {
+    handles: seen.slice(0, MENTION_MAX_USERS),
+    everyone,
+    overflow: seen.slice(MENTION_MAX_USERS),
+  };
+}
+
 /* ---------- notifications ---------- */
-export type NotifKind = 'reaction' | 'comment' | 'check' | 'verdict' | 'proof' | 'lapse' | 'settled';
+export type NotifKind =
+  | 'reaction' | 'comment' | 'check' | 'verdict' | 'proof' | 'lapse' | 'settled'
+  | 'mention' | 'everyone';
 export interface Notification {
   id: string;
   kind: NotifKind;
@@ -181,6 +233,13 @@ export function notifText(n: Notification): string {
       : `${n.actor.name} judged your proof: Real — counted when the clock stops`;
     case 'proof': return `${n.actor.name} added proof to a pledge you’re checking — judge it`;
     case 'lapse': return `Your pledge lapsed with no proof — −${LAPSE_PENALTY} realness`;
+    /* meta carries 'post' or 'comment' — where the @ was typed. */
+    case 'mention': return n.meta === 'comment'
+      ? `${n.actor.name} mentioned you in a comment`
+      : `${n.actor.name} mentioned you in a post`;
+    case 'everyone': return n.meta === 'comment'
+      ? `${n.actor.name} called the room into a comment — @everyone`
+      : `${n.actor.name} called the whole room in — @everyone`;
     case 'settled': {
       const d = Number(n.meta || 0);
       if (d === 0) return 'Your pledge concluded. The circle stayed quiet — no points either way.';

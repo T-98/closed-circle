@@ -41,7 +41,7 @@ export default function PostPage() {
 
   const card = post && (
     <PostCard key={post.id} post={post} canInteract={!!me} meId={me?.id ?? null}
-      onChanged={load} openThreadInitially />
+      meHandle={me?.handle ?? null} onChanged={load} openThreadInitially />
   );
 
   return (

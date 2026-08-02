@@ -7,15 +7,22 @@
    happen here too, or the app quietly means something different for anyone
    without env vars. */
 import {
-  CheckEntry, Comment, LAPSE_PENALTY, MyInvite, Notification, POLL_MAX_OPTIONS, PollOption, Post,
-  Profile, ReactionKind, Reactor, SeatStats, canAddProof, dayIndexOf, dayKeyOf, pollStatus, verdictsOpen,
+  CheckEntry, Comment, EVERYONE_COOLDOWN_HOURS, LAPSE_PENALTY, MyInvite, Notification,
+  POLL_MAX_OPTIONS, PollOption, Post, Profile, ReactionKind, Reactor, SeatStats,
+  canAddProof, dayIndexOf, dayKeyOf, parseMentions, pollStatus, verdictsOpen,
 } from './types';
 
-/* v3: the stored post shape gained proofs / options / votes and the two
+/* v4: DemoState gained the @everyone blast record, and the seeded bodies now
+   carry the @handles the mention styling exists to show. A v3 blob would
+   deserialise into a state with no blasts array — survivable — but also with
+   mention-free posts and no mention notifications, so the whole feature would
+   read as broken for anyone who opened the demo before today. Same call as v3:
+   move the key and let the browser reseed rather than migrate.
+
+   v3: the stored post shape gained proofs / options / votes and the two
    settlement columns. A v2 blob would deserialise into posts with no proof
-   log and no options array and take the renderer down on the first map(),
-   so the key moves and the browser reseeds cleanly instead of migrating. */
-const LS_KEY = 'closed-circle-demo-v3';
+   log and no options array and take the renderer down on the first map(). */
+const LS_KEY = 'closed-circle-demo-v4';
 
 interface StoredPost {
   id: string; authorId: string; kind: 'post' | 'pledge' | 'poll'; body: string; image_url: string | null;
@@ -52,6 +59,10 @@ interface DemoState {
   posts: StoredPost[]; comments: StoredComment[];
   realness: Record<string, number>;
   notifs?: StoredNotif[];
+  /** Every @everyone that actually went out — the demo mirror of the
+      mention_blasts table. One row per broadcast is all the cooldown needs:
+      the newest one per member decides whether the next is allowed. */
+  blasts?: { authorId: string; at: string }[];
 }
 
 const av = (n: number) => `/assets/avatar-a${n}.svg`;
@@ -150,8 +161,10 @@ function seedPosts(): StoredPost[] {
       body: 'PLEDGE: pilot batch of 60 units ships Friday. Photos of the pallet or it didn’t happen.',
       image_url: null, reactions: { 'u-dev': ['ship'], 'u-sam': ['respect'] },
       checks: ['u-dev', 'u-ana'], verdicts: {} },
+    /* the @handle mention, where it was always going to be: a post that ends
+       by asking one specific person, and @ana answers it in c1. */
     { ...basePost(), id: 'p1', authorId: 'u-dev', created_at: ago(2),
-      body: 'Real talk: I told everyone we crossed $10k MRR last month. What I didn’t say is that churn ate half of it back in three weeks. Rebuilding the onboarding flow before I spend another dollar on acquisition. If you’ve fixed early churn without burning the roadmap, I want to hear how.',
+      body: 'Real talk: I told everyone we crossed $10k MRR last month. What I didn’t say is that churn ate half of it back in three weeks. Rebuilding the onboarding flow before I spend another dollar on acquisition. @ana you did this under HIPAA without stopping the roadmap — what would you cut first?',
       image_url: null, reactions: { 'u-mara': ['real'], 'u-ana': ['real'], 'u-sam': ['respect'] } },
     /* delivered AND expired: the correct end state — concluded, the tally
        became the score, +3 already sitting in Ana's realness. */
@@ -166,8 +179,10 @@ function seedPosts(): StoredPost[] {
       body: 'PLEDGE: landing page and waitlist live by Sunday. For real this time.',
       image_url: null, reactions: { 'u-dev': ['cap'], 'u-sam': ['cooked'], 'u-mara': ['cope'] }, checks: ['u-mara', 'u-dev', 'u-ana'],
       lapsed: true, drained: true, settled_at: ago(24), settled_delta: -LAPSE_PENALTY },
+    /* the @everyone, on the one post in the seed that earns a broadcast —
+       Sam is not selling anything, he is telling the room what it is for. */
     { ...basePost(), id: 'p4', authorId: 'u-sam', created_at: ago(26),
-      body: 'Something I wish someone had told me before the exit: the loneliness doesn’t come from working alone. It comes from editing yourself in every room. Investors get the confident cut. Team gets the calm cut. Family gets the fine-I-promise cut. Find one room where you post the raw footage. That’s what this one is for.',
+      body: 'Something I wish someone had told me before the exit: the loneliness doesn’t come from working alone. It comes from editing yourself in every room. Investors get the confident cut. Team gets the calm cut. Family gets the fine-I-promise cut. @everyone find one room where you post the raw footage. That’s what this one is for.',
       image_url: null, reactions: { 'u-mara': ['felt'], 'u-dev': ['felt'], 'u-ana': ['felt'] } },
     seedDailyPledge(),
     seedPoll(),
@@ -180,7 +195,9 @@ function seedComments(): StoredComment[] {
     { id: 'c2', post_id: 'p1', parent_id: 'c1', authorId: 'u-dev', created_at: ago(1.2), body: 'That maps. The churned accounts almost all came from one campaign. Killing it today.' },
     { id: 'c3', post_id: 'p0', parent_id: null, authorId: 'u-dev', created_at: ago(3), body: 'Checking you on this one. Friday, pallet photos.' },
     { id: 'c4', post_id: 'p3', parent_id: null, authorId: 'u-mara', created_at: ago(30), body: 'Third week running. We see you, JT.' },
-    { id: 'c5', post_id: 'p5', parent_id: null, authorId: 'u-ana', created_at: dayAt(-1, 12), body: 'Three days in a row is the whole thesis. None of our Reals count yet and you should keep the streak anyway — that is the point of the clock.' },
+    /* a mention inside a comment, so the rendered @ is visible on both
+       surfaces from the first load, not only in the feed */
+    { id: 'c5', post_id: 'p5', parent_id: null, authorId: 'u-ana', created_at: dayAt(-1, 12), body: '@devon three days in a row is the whole thesis. None of our Reals count yet and you should keep the streak anyway — that is the point of the clock.' },
     { id: 'c6', post_id: 'p6', parent_id: null, authorId: 'u-mara', created_at: ago(7), body: 'Voted. Talking to 50 people is not a strategy, but not talking to them is how I burned a year of runway building the wrong arm.' },
   ];
 }
@@ -192,11 +209,17 @@ function seedNotifs(): StoredNotif[] {
     { id: 'n3', actorId: 'u-ana', kind: 'proof', meta: '', post_id: 'p2', excerpt: 'PLEDGE: FDA pre-sub letter out the door by Friday.', seen: false, created_at: ago(58) },
     /* the settlement notice: the one moment realness actually moves */
     { id: 'n4', actorId: 'u-ana', kind: 'settled', meta: '3', post_id: 'p2', excerpt: 'PLEDGE: FDA pre-sub letter out the door by Friday.', seen: false, created_at: ago(10) },
+    /* Both mention kinds, seeded, so the notifications page shows the shoulder
+       tap and the all-hands before the viewer has typed a single @. `meta` is
+       where the @ was typed — 'post' or 'comment' — which is exactly what
+       notifText() switches on. */
+    { id: 'n5', actorId: 'u-dev', kind: 'mention', meta: 'comment', post_id: 'p5', excerpt: 'day three is up — you are one of the two holding me to this', seen: false, created_at: ago(4) },
+    { id: 'n6', actorId: 'u-sam', kind: 'everyone', meta: 'post', post_id: 'p4', excerpt: 'find one room where you post the raw footage', seen: false, created_at: ago(26) },
   ];
 }
 
 function fresh(): DemoState {
-  return { me: null, seated: false, claimed: 41, posts: seedPosts(), comments: seedComments(), realness: { ...BASE_REALNESS }, notifs: seedNotifs() };
+  return { me: null, seated: false, claimed: 41, posts: seedPosts(), comments: seedComments(), realness: { ...BASE_REALNESS }, notifs: seedNotifs(), blasts: [] };
 }
 function load(): DemoState {
   if (typeof window === 'undefined') return fresh();
@@ -244,6 +267,92 @@ function settle(s: DemoState): void {
 function member(id: string, s: DemoState): Profile {
   const base = id === 'u-me' ? (s.me || DEMO_ME) : (DEMO_MEMBERS.find((m) => m.id === id) || DEMO_ME);
   return { ...base, realness: s.realness[id] ?? base.realness };
+}
+
+/* ---------- mentions ----------
+   On the real backend two triggers call fan_mentions(), which parses the
+   STORED body and writes the notification rows. There are no triggers here,
+   so this store has to be that function as well: same parser out of
+   lib/types.ts, same cap, same cooldown, same silent skip. Anything this
+   section gets wrong is a demo that quietly means something else. */
+
+/** `@handle` -> member id, across the seeded room plus the viewer's own handle
+    (which is editable in demo mode, so it is read live, never captured). Null
+    when nobody owns it — a typo taps nobody on the shoulder. */
+function resolveHandle(handle: string, s: DemoState): string | null {
+  const h = handle.toLowerCase();
+  const seeded = DEMO_MEMBERS.find((m) => m.handle.toLowerCase() === h);
+  if (seeded) return seeded.id;
+  return (s.me || DEMO_ME).handle.toLowerCase() === h ? 'u-me' : null;
+}
+
+/** When `who` may call the room in again, or null if right now — the demo
+    mirror of can_blast_everyone(), reading the same authoritative record of
+    broadcasts that actually went out rather than a counter. */
+function blastLockedUntil(s: DemoState, who: string): string | null {
+  const last = (s.blasts || [])
+    .filter((b) => b.authorId === who)
+    .reduce((max, b) => Math.max(max, new Date(b.at).getTime()), 0);
+  if (!last) return null;
+  const until = last + EVERYONE_COOLDOWN_HOURS * 3600_000;
+  return until > Date.now() ? new Date(until).toISOString() : null;
+}
+
+/** What a notification row shows of the writing it came from: the first line
+    only, clipped to the same 90 characters shapeNotif() takes off the joined
+    post body on the Supabase side. */
+function excerptOf(body: string): string {
+  return body.split('\n')[0].trim().slice(0, 90);
+}
+
+/** The engine. Parses the body that was actually stored — never a list handed
+    in by a caller — and writes one notification per person tapped. Mutates the
+    state; the caller saves, so a post and its mentions land in one write. */
+function fanMentions(
+  s: DemoState,
+  source: 'post' | 'comment',
+  sourceId: string,
+  postId: string | null,
+  body: string,
+  authorId: string,
+): void {
+  const { handles, everyone } = parseMentions(body);
+  if (!everyone && handles.length === 0) return;
+  /* Defensive, and the same guard notifications() uses: never start a fresh
+     empty array here, or a state that still owes its seed would lose it. */
+  if (!s.notifs) s.notifs = seedNotifs();
+
+  const now = new Date().toISOString();
+  const excerpt = excerptOf(body);
+  /* This store keeps ONE inbox — there is no recipient column, because there
+     is only ever one viewer. So what mirrors Postgres is the shape and the
+     COUNT of rows: one per person who would have been notified. `meta` carries
+     where the @ was typed, which is what notifText() switches on. */
+  let seq = 0;
+  const push = (kind: 'mention' | 'everyone') => {
+    s.notifs!.push({
+      id: `n-${source}-${sourceId}-${seq++}`, actorId: authorId, kind, meta: source,
+      post_id: postId, excerpt, seen: false, created_at: now,
+    });
+  };
+
+  /* @everyone, rate limited per member. When it is cooling down the broadcast
+     is dropped SILENTLY — throwing here would reject the whole post and lose
+     what the member wrote over a courtesy limit. The composer already asked
+     canBlastEveryone() and warned them, so it is never a surprise. */
+  if (everyone && !blastLockedUntil(s, authorId)) {
+    DEMO_MEMBERS.filter((m) => m.id !== authorId).forEach(() => push('everyone'));
+    (s.blasts ||= []).push({ authorId, at: now });
+  }
+
+  /* parseMentions already capped this at MENTION_MAX_USERS and handed the
+     overflow back for the composer to warn about: naming people one at a time
+     must not add up to an unthrottled @everyone. */
+  for (const h of handles) {
+    const target = resolveHandle(h, s);
+    if (!target || target === authorId) continue;   // a typo, or yourself
+    push('mention');
+  }
 }
 
 /* Pledges written before the proof log kept their one receipt inline on the
@@ -311,6 +420,18 @@ export const demo = {
     if (s.me && s.seated) all.push(member('u-me', s));
     return all.sort((a, b) => b.realness - a.realness).slice(0, 5);
   },
+  /* Everyone with a seat, for the @ autocomplete. Through member() so the
+     realness beside a handle is the current one and not the seeded constant. */
+  members(): Profile[] {
+    const s = load();
+    const all = DEMO_MEMBERS.map((m) => member(m.id, s));
+    if (s.me && s.seated) all.push(member('u-me', s));
+    return all.sort((a, b) => a.name.localeCompare(b.name));
+  },
+  /** Null means go ahead. Otherwise the moment the room can be called in
+      again, so the composer can say so BEFORE the writing happens — the
+      broadcast itself is dropped without a word once the limit is hit. */
+  canBlastEveryone(): string | null { return blastLockedUntil(load(), 'u-me'); },
   myProfile(): Profile | null { const s = load(); return s.seated && s.me ? member('u-me', s) : null; },
   updateProfile(fields: Partial<Profile>): Profile {
     const s = load();
@@ -345,7 +466,11 @@ export const demo = {
       body, image_url: imageDataUrl, created_at: new Date().toISOString(),
       reactions: {},
     };
-    s.posts.push(p); save(s);
+    s.posts.push(p);
+    /* After the row exists, exactly like the after-insert trigger: the body
+       that was stored is the body that gets parsed. */
+    fanMentions(s, 'post', p.id, p.id, p.body, p.authorId);
+    save(s);
     return toPost(p, s);
   },
   /* A poll is a post with options, and `deadline` doubles as the close time
@@ -360,7 +485,12 @@ export const demo = {
       reactions: {},
       options: labels.map((label, idx) => ({ id: `${id}-o${idx}`, idx, label })),
     };
-    s.posts.push(p); save(s);
+    s.posts.push(p);
+    /* A poll is a row in `posts`, and the mention trigger hangs off that
+       table — so asking the room a question mentions people just like any
+       other post does. Same call, same rules. */
+    fanMentions(s, 'post', p.id, p.id, p.body, p.authorId);
+    save(s);
   },
   /* One vote per member, changeable while the poll is live — passing null
      withdraws it. Changing your mind is the reason polls stay open. */
@@ -383,7 +513,11 @@ export const demo = {
   addComment(postId: string, body: string, parentId: string | null): Comment {
     const s = load();
     const c: StoredComment = { id: 'c' + Date.now(), post_id: postId, parent_id: parentId, authorId: 'u-me', body, created_at: new Date().toISOString() };
-    s.comments.push(c); save(s);
+    s.comments.push(c);
+    /* The @ counts wherever it was typed. `post_id` stays the thread the
+       comment lives in, so the notification opens the post and not a profile. */
+    fanMentions(s, 'comment', c.id, c.post_id, c.body, c.authorId);
+    save(s);
     return { id: c.id, post_id: c.post_id, parent_id: c.parent_id, body: c.body, created_at: c.created_at, author: member('u-me', s) };
   },
   reactors(postId: string): Reactor[] {
