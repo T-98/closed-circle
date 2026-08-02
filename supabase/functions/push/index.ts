@@ -345,11 +345,23 @@ Deno.serve(async (req) => {
        they like, straight past the 24h cooldown. push_fanout() and
        fan_mentions() both already send `Authorization: Bearer <service_key>`,
        so requiring it costs nothing and closes the door. */
-    const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
     const bearer = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
-    if (!SERVICE_KEY || !sameSecret(bearer, SERVICE_KEY)) {
-      return new Response('not for you', { status: 401 });
+    if (!bearer) return new Response('not for you', { status: 401 });
+
+    /* Two accepted secrets, on purpose. The env key is the fast path, but the
+       callers actually send private.push_config.service_key — a value an
+       operator set by hand at setup and which nothing has ever forced to equal
+       this env var. Comparing against only one of them would mean a mismatched
+       config silently kills EVERY push, including the kinds that work today,
+       and it would look like this auth check was the bug. So: accept either,
+       and consult the table only when the cheap comparison fails. */
+    let authorised = sameSecret(bearer, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+    if (!authorised) {
+      const { data: cfg } = await db
+        .schema('private').from('push_config').select('service_key').eq('id', 1).maybeSingle();
+      authorised = !!cfg?.service_key && sameSecret(bearer, cfg.service_key);
     }
+    if (!authorised) return new Response('not for you', { status: 401 });
 
     const { notification_id, batch_id } = await req.json();
 

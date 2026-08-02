@@ -438,9 +438,23 @@ create trigger trg_push_fanout after insert on public.notifications
 -- 5. TRIGGERS
 -- ============================================================
 -- Thin wrappers: a trigger function takes no typed arguments, and
--- fan_mentions() wants five. AFTER INSERT, so the row is on the record
--- before anyone is told about it, and so a failure to notify can never be
--- the thing that stops someone posting.
+-- fan_mentions() wants five.
+--
+-- AFTER INSERT does NOT make a failure here harmless, which an earlier draft
+-- of this comment claimed. An AFTER trigger still runs inside the inserting
+-- transaction, so a raise rolls the post back: a bug in fan_mentions would
+-- not degrade mentions, it would stop all 500 members from posting at all.
+-- BEFORE vs AFTER changes ordering, not transactionality.
+--
+-- So the call is wrapped. Mentions are an addition; posting is the product,
+-- and the asymmetry decides it: a broken mention must lose the mention, never
+-- the post. Swallowing is what hid the settle_pledges outage for a week, so
+-- this one is swallowed LOUDLY -- raise warning puts it in the Postgres log
+-- with its SQLSTATE, which is the difference between quiet and invisible.
+--
+-- The '@' test sits in the wrapper, before the exception block, because a
+-- plpgsql exception handler opens a subtransaction on every call. Almost no
+-- post contains an @, and those should pay nothing at all.
 --
 -- SECURITY DEFINER on the wrappers is REQUIRED, not habit. fan_mentions
 -- was just revoked from PUBLIC, so a wrapper running as the invoker would
@@ -455,7 +469,12 @@ create trigger trg_push_fanout after insert on public.notifications
 create or replace function public.fan_mentions_on_post()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  perform fan_mentions('post', new.id, new.author_id, new.body, new.id);
+  if position('@' in coalesce(new.body, '')) = 0 then return new; end if;
+  begin
+    perform fan_mentions('post', new.id, new.author_id, new.body, new.id);
+  exception when others then
+    raise warning 'fan_mentions failed on post %: % (%)', new.id, sqlerrm, sqlstate;
+  end;
   return new;
 end; $$;
 
@@ -466,7 +485,12 @@ create trigger trg_fan_mentions_post after insert on public.posts
 create or replace function public.fan_mentions_on_comment()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  perform fan_mentions('comment', new.id, new.author_id, new.body, new.post_id);
+  if position('@' in coalesce(new.body, '')) = 0 then return new; end if;
+  begin
+    perform fan_mentions('comment', new.id, new.author_id, new.body, new.post_id);
+  exception when others then
+    raise warning 'fan_mentions failed on comment %: % (%)', new.id, sqlerrm, sqlstate;
+  end;
   return new;
 end; $$;
 
