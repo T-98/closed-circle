@@ -9,8 +9,15 @@ import { useRouter } from 'next/navigation';
 import AppNav from '@/components/AppNav';
 import Shell from '@/components/Shell';
 import { Seal } from '@/components/Seal';
+import { IconBell, IconComment } from '@/components/Icon';
 import { getNotifications, getUser, markAllSeen, myProfile } from '@/lib/data';
 import { LAPSE_PENALTY, Notification, notifText, timeAgo } from '@/lib/types';
+
+/* Both mention kinds put a glyph in the pill, because in a column of forty rows
+   the shape lands before the sentence does. Inline-flex is set here rather than
+   in the sheet so the glyph sits on the text's centre line whatever .notif-due
+   is doing. */
+const chip: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 5 };
 
 function Delta({ n }: { n: Notification }) {
   /* A verdict cast while the clock still runs moves nothing — it is one line
@@ -26,6 +33,17 @@ function Delta({ n }: { n: Notification }) {
     return <span className={`notif-delta ${d > 0 ? 'pos' : 'neg'}`}>{d > 0 ? `+${d}` : `−${Math.abs(d)}`}</span>;
   }
   if (n.kind === 'proof' && n.meta !== 'lapsed') return <span className="notif-due">verdict due</span>;
+  /* The two mention kinds are not the same event and must not read as one row
+     type. Being named is a tap on the shoulder — one person meant you. An
+     @everyone is the room being called, so it wears the same colour the
+     @everyone token wears inside a post body: you have seen that shade before
+     and you already know it means "this went to all 500". */
+  if (n.kind === 'mention') {
+    return <span className="notif-due" style={chip}><IconComment size={10} /> named you</span>;
+  }
+  if (n.kind === 'everyone') {
+    return <span className="mention-everyone" style={chip}><IconBell size={10} /> the whole room</span>;
+  }
   return null;
 }
 
@@ -80,13 +98,15 @@ export default function NotificationsPage() {
 
           {notifs && notifs.length === 0 && (
             <p className="sec-empty" style={{ padding: '18px 0' }}>
-              Nothing yet. When someone reacts, checks, or judges you — it lands here first.
+              Nothing yet. When someone reacts, checks, judges you, or says your name — it lands here first.
             </p>
           )}
 
           {notifs?.map((n) => {
             const text = notifText(n);
             const rest = text.startsWith(n.actor.name) ? text.slice(n.actor.name.length) : text;
+            /* A mention typed in a comment still points at its post — that is
+               where the thread is; notifText already said which it was. */
             return (
               <Link key={n.id} href={n.post_id ? `/p/${n.post_id}` : `/u/${n.actor.handle}`} className={`notif-row${n.seen ? '' : ' unseen'}`}>
                 <Seal realness={n.actor.realness ?? 0} size={36} src={n.actor.avatar_url || null} name={n.actor.name} />

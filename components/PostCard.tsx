@@ -10,6 +10,7 @@ import { Seal, tierOf } from './Seal';
 import { Lightbox, Pop } from './primitives';
 import PledgeBlock from './PledgeBlock';
 import PollBlock from './PollBlock';
+import MentionText from './MentionText';
 
 /* ---- the who-reacted panel ---- */
 function ReactorsPanel({ postId }: { postId: string }) {
@@ -33,7 +34,11 @@ function ReactorsPanel({ postId }: { postId: string }) {
   );
 }
 
-export default function PostCard({ post, canInteract, meId = null, onChanged, openThreadInitially = false }: { post: Post; canInteract: boolean; meId?: string | null; onChanged?: () => void; openThreadInitially?: boolean }) {
+/* `meHandle` is passed DOWN by the page, never fetched here: a feed renders
+   dozens of these cards and a per-card lookup of "who am I" would be dozens of
+   round trips for one string the page already holds. Without it mentions still
+   render — you just lose the "that one is you" highlight. */
+export default function PostCard({ post, canInteract, meId = null, meHandle = null, onChanged, openThreadInitially = false }: { post: Post; canInteract: boolean; meId?: string | null; meHandle?: string | null; onChanged?: () => void; openThreadInitially?: boolean }) {
   const [reactions, setReactions] = useState(post.reactions);
   const [mine, setMine] = useState<ReactionKind | null>(post.myReactions[0] ?? null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -140,7 +145,9 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
         <PledgeBlock post={post} meId={meId} onChanged={onChanged || (() => undefined)} onScoreEvent={onScoreEvent} />
       )}
 
-      <div className="post-body">{post.body}</div>
+      {/* Mentions are live in the body: MentionText walks the string and returns
+          nodes, so a handle becomes a link without ever touching innerHTML. */}
+      <div className="post-body"><MentionText text={post.body} meHandle={meHandle} /></div>
 
       {/* The ballot goes BELOW the body, unlike the pledge strip above it.
           A pledge strip is status — the clock, the checks — so it reads
@@ -210,8 +217,8 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
           {comments === null && <div className="skel-line" />}
           {roots.map((c) => (
             <div key={c.id}>
-              <CommentRow c={c} onReply={canInteract ? () => setReplyTo(c) : undefined} />
-              {childrenOf(c.id).map((r) => <CommentRow key={r.id} c={r} reply />)}
+              <CommentRow c={c} meHandle={meHandle} onReply={canInteract ? () => setReplyTo(c) : undefined} />
+              {childrenOf(c.id).map((r) => <CommentRow key={r.id} c={r} meHandle={meHandle} reply />)}
             </div>
           ))}
           {comments && comments.length === 0 && (
@@ -239,7 +246,9 @@ export default function PostCard({ post, canInteract, meId = null, onChanged, op
   );
 }
 
-function CommentRow({ c, reply, onReply }: { c: Comment; reply?: boolean; onReply?: () => void }) {
+/* Comments carry mentions too — the @ lands wherever it was typed, and a reply
+   is where most of them get typed. */
+function CommentRow({ c, reply, meHandle = null, onReply }: { c: Comment; reply?: boolean; meHandle?: string | null; onReply?: () => void }) {
   return (
     <div className={`comment${reply ? ' reply' : ''}`}>
       <Seal realness={c.author.realness ?? 0} size={26} src={c.author.avatar_url || null} name={c.author.name} />
@@ -248,7 +257,7 @@ function CommentRow({ c, reply, onReply }: { c: Comment; reply?: boolean; onRepl
           <span className="comment-name">{c.author.name}</span>
           <span className="comment-time">seat {String(c.author.seat_no).padStart(3, '0')} · {timeAgo(c.created_at)}</span>
         </div>
-        <div className="comment-body">{c.body}</div>
+        <div className="comment-body"><MentionText text={c.body} meHandle={meHandle} /></div>
         {onReply && <div className="comment-actions"><button className="btn-ghost" onClick={onReply}>reply</button></div>}
       </div>
     </div>

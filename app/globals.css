@@ -471,7 +471,10 @@ kbd {
   font-family: var(--font-mono); font-size: var(--mono-xs); letter-spacing: var(--mono-xs-track);
   text-transform: uppercase; color: var(--fg-ghost); padding-bottom: 3px;
 }
-.composer-body { display: flex; gap: 13px; padding: 16px 16px 0; }
+/* position: relative so the mention menu, which is a sibling of the textarea
+   in here, has something to anchor to. Without it the menu's `absolute`
+   resolved against the viewport and landed over the composer's own footer. */
+.composer-body { display: flex; gap: 13px; padding: 16px 16px 0; position: relative; }
 .composer textarea {
   flex: 1; min-height: 74px; resize: none; background: none; border: none; outline: none;
   color: var(--fg); font-family: var(--font-sans); font-size: 16.5px; line-height: 1.55; padding-top: 7px;
@@ -1895,4 +1898,204 @@ kbd {
 }
 @media (max-width: 380px) {
   .proof-day-imgs { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
+}
+
+/* ============================================================
+   MENTIONS
+   `@handle` taps one member on the shoulder. `@everyone` taps all 500.
+   Three jobs down here: make an @ read as a link inside running prose
+   without pushing the lines apart, give the composer a menu it can float
+   over the feed, and say out loud — before the post goes — what the room
+   is actually about to receive.
+   ============================================================ */
+
+/* ---------- the @ inside the body text ----------
+   These four sit in prose, so every one of them is sized in `em`, none of
+   them sets `line-height`, and none goes above 1em. That is deliberate:
+   an inline box with a LARGER font grows the line box, and .post-body
+   (15.5px/1.6) and .comment-body (13.5px/1.6) both have to keep their
+   leading exactly as it is — both declare that 1.6 as a NUMBER, so a
+   smaller inline font shrinks its own line-height and can never push the
+   block's. The one ring below is an inset box-shadow rather than a border,
+   and the vertical padding is fractional: decoration that costs zero
+   layout in either block. */
+.mention {
+  color: var(--blue);
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 2px;
+  transition: color var(--dur-instant) var(--ease),
+              text-decoration-color var(--dur-instant) var(--ease);
+}
+/* no pill at rest: a background here would stripe every wrapped paragraph */
+.mention:hover {
+  color: color-mix(in oklch, var(--blue) 80%, #ffffff);
+  text-decoration-color: currentColor;
+}
+
+/* You were the one named. Rarer than mentioning someone else, so it can
+   afford a wash — amber, the colour this file already uses for "this one
+   is about you". Still a link, still no ring. */
+.mention.on {
+  color: var(--amber);
+  padding: 0.08em 0.24em;
+  border-radius: var(--radius-xs);
+  background: rgba(232, 180, 90, 0.10);
+  box-decoration-break: clone; -webkit-box-decoration-break: clone;
+}
+.mention.on:hover {
+  color: color-mix(in oklch, var(--amber) 84%, #ffffff);
+  background: rgba(232, 180, 90, 0.15);
+  text-decoration-color: currentColor;
+}
+
+/* The whole room called. Loudest of the three — mono is how this file says
+   "system" rather than "someone" — and it is not a link, so there is
+   nowhere to click and no pointer to promise one. */
+.mention-everyone {
+  font-family: var(--font-mono);
+  font-size: 0.9em; font-weight: 500; letter-spacing: 0.01em;
+  color: var(--amber);
+  padding: 0.1em 0.34em;
+  border-radius: var(--radius-xs);
+  background: rgba(232, 180, 90, 0.14);
+  box-shadow: inset 0 0 0 1px var(--amber-line);
+  box-decoration-break: clone; -webkit-box-decoration-break: clone;
+  text-decoration: none; cursor: default;
+}
+
+/* Matched the pattern and nothing else. It is text, and it says so:
+   no tint, no underline, no cursor. */
+.mention-miss { color: var(--fg-faint); text-decoration: none; cursor: default; }
+
+/* Neither of the two above is a link, so neither may inherit .mention's
+   hover if a component happens to stack the classes — `.mention:hover` is
+   one specificity point heavier than a lone modifier and would otherwise
+   turn a broadcast blue and underlined on the way past. */
+.mention.mention-everyone:hover { color: var(--amber); text-decoration-color: transparent; }
+.mention.mention-miss:hover { color: var(--fg-faint); text-decoration-color: transparent; }
+
+/* ---------- the autocomplete ----------
+   Same elevated surface as .dd and .pal: bg-elevated, a strong hairline,
+   elev-3. It can list all 500 seats, so it scrolls inside itself and keeps
+   that scroll to itself rather than dragging the feed along.
+   The component owns placement — this needs a `position: relative` anchor
+   around it, or a portal. */
+.mention-menu {
+  /* Anchored to .composer-body, which is position: relative for this reason.
+     It had neither offsets nor a positioned ancestor, so it rendered at its
+     static spot on top of the composer's own controls. Drops just under the
+     textarea, aligned to the composer's left gutter. */
+  position: absolute; top: calc(100% - 2px); left: 16px;
+  z-index: 200; list-style: none;
+  min-width: 244px; max-width: min(340px, calc(100vw - 36px));
+  max-height: min(288px, 46vh); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--bg-elevated); border: 1px solid var(--border-strong);
+  border-radius: var(--radius); box-shadow: var(--elev-3); padding: 6px;
+  animation: cc-rowin var(--dur-fast) var(--ease);
+}
+/* .composer clips to its own rounded corners, which would slice a menu that
+   has to hang past the textarea. Lift the clip only while a menu is
+   mounted; a portalled menu never matches this selector and never needs to. */
+.composer:has(.mention-menu) { overflow: visible; }
+
+/* the negative margin bleeds the head to the menu's edges so no row can
+   peek out from behind it as the list scrolls under */
+.mention-menu-head {
+  position: sticky; top: -6px; z-index: 1;
+  margin: -6px -6px 4px; padding: 10px 14px 8px;
+  background: var(--bg-elevated); border-bottom: 1px solid var(--border-hair);
+  font-family: var(--font-mono); font-size: var(--mono-xs); letter-spacing: var(--mono-xs-track);
+  text-transform: uppercase; color: var(--fg-ghost);
+}
+
+.mention-opt {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 38px; padding: 7px 9px;
+  border-radius: var(--radius-sm); text-align: left; color: var(--fg-muted); cursor: pointer;
+  transition: background var(--dur-instant) var(--ease), color var(--dur-instant) var(--ease);
+}
+.mention-opt:hover { background: rgba(255, 255, 255, 0.05); color: var(--fg); }
+/* a thumb gets no hover, so the press is the only acknowledgement there is */
+.mention-opt:active { background: rgba(255, 255, 255, 0.09); color: var(--fg-strong); }
+/* .on is the keyboard cursor, and it has to beat hover at a glance — mouse
+   and keyboard can both be live at once, so the rail is what tells them
+   apart. Inset, therefore free of layout. */
+.mention-opt.on {
+  background: rgba(255, 255, 255, 0.07); color: var(--fg-strong);
+  box-shadow: inset 2px 0 0 var(--blue);
+}
+.mention-opt-handle {
+  flex: none; font-family: var(--font-mono); font-size: 12.5px; color: var(--fg);
+  transition: color var(--dur-instant) var(--ease);
+}
+.mention-opt.on .mention-opt-handle, .mention-opt:hover .mention-opt-handle { color: var(--fg-strong); }
+/* the name/headline gives up first — one line, ellipsis, never a reflow */
+.mention-opt-meta {
+  flex: 1; min-width: 0; font-size: 12.5px; color: var(--fg-faint);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* Broadcasting is a different KIND of act from naming a person, so the row
+   is amber and sits above a hairline rather than in the run of members. */
+.mention-opt-everyone { color: var(--amber); font-weight: 500; }
+.mention-opt-everyone .mention-opt-handle { color: var(--amber); }
+.mention-opt-everyone .mention-opt-meta { color: rgba(232, 180, 90, 0.6); }
+.mention-opt-everyone:hover, .mention-opt-everyone:active {
+  background: rgba(232, 180, 90, 0.08);
+  color: color-mix(in oklch, var(--amber) 84%, #ffffff);
+}
+.mention-opt-everyone.on {
+  background: rgba(232, 180, 90, 0.12);
+  color: color-mix(in oklch, var(--amber) 84%, #ffffff);
+  box-shadow: inset 2px 0 0 var(--amber);
+}
+.mention-opt-everyone:hover .mention-opt-handle,
+.mention-opt-everyone.on .mention-opt-handle { color: color-mix(in oklch, var(--amber) 88%, #ffffff); }
+/* the separator, drawn on the row so it survives the row being the only one */
+.mention-menu .mention-opt-everyone {
+  margin-bottom: 5px; padding-bottom: 9px;
+  border-bottom: 1px solid var(--border-hair);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+/* ---------- the composer's one line of warning ----------
+   Default tone is amber: the broadcast IS going out, and that is a decision
+   the author is making right now, so it gets the clock's colour.
+   Add `.quiet` for the opposite case — throttled by the cooldown, or handles
+   past MENTION_MAX_USERS. Nothing is about to happen, so nothing shouts;
+   it is a fact being reported, not a warning being raised. */
+.mention-warn {
+  display: flex; align-items: flex-start; gap: 8px; margin-top: 8px;
+  font-family: var(--font-mono); font-size: 11.5px; line-height: 1.55;
+  color: var(--amber);
+}
+.mention-warn::before {
+  content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%;
+  margin-top: 6px; background: currentColor;
+}
+.mention-warn.quiet { color: var(--fg-faint); }
+.mention-warn.quiet::before { background: var(--fg-ghost); }
+/* the 69px gutter is the avatar column, same as .pledge-deadline and
+   .poll-build — the line has to start where the textarea starts. Scoped to
+   .composer so the same class still works flush under a comment field. */
+.composer .mention-warn { padding: 0 16px 0 69px; }
+
+/* ---------- narrow: thumbs, and a menu that must not eat the textarea ---------- */
+@media (max-width: 700px) {
+  /* 44px is the smallest thing a thumb reliably hits — same floor as the
+     poll options and the verdict chips. Picking a name is a primary tap. */
+  .mention-opt { min-height: 44px; padding: 9px 10px; }
+  /* On a phone the keyboard already owns the bottom of the screen. Cap the
+     menu well under the desktop allowance so it completes the textarea
+     instead of covering the thing being typed into — a head and four rows. */
+  .mention-menu { max-height: 216px; max-width: calc(100vw - 24px); }
+  .mention-warn { font-size: 11px; }
+}
+@media (max-width: 380px) {
+  /* At 320px the menu is the widest thing on the page. Let it drop below its
+     comfortable minimum rather than push a scrollbar onto the body — the
+     handle stays whole and .mention-opt-meta gives up its tail. */
+  .mention-menu { min-width: 0; max-width: calc(100vw - 20px); }
+  .mention-opt-handle, .mention-opt-meta { font-size: 12px; }
 }
