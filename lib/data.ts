@@ -122,13 +122,30 @@ export async function topRealness(): Promise<Profile[]> {
     Capped at the seat cap so this can never become an unbounded read —
     500 IS the room, and the limit is a floor under a schema surprise
     rather than pagination we would ever need. */
+/* Memoised for the page's lifetime. Every open comment box wants this list to
+   drive its @ autocomplete, and a feed of twenty posts asking twenty times for
+   the same 500 rows is the kind of thing that only shows up as a bill. The
+   promise is cached, not the result, so concurrent callers share one request.
+   Demo mode reads localStorage and is cheap, so it is left alone. */
+let membersCache: Promise<Profile[]> | null = null;
+
 export async function members(): Promise<Profile[]> {
   if (DEMO_MODE) return demo.members();
-  const { data, error } = await supabase()
-    .from('profiles').select('*').not('seat_no', 'is', null)
-    .order('name', { ascending: true }).limit(500);
-  if (error) fail('loading the member list', error);
-  return (data || []) as Profile[];
+  if (!membersCache) {
+    membersCache = (async () => {
+      const { data, error } = await supabase()
+        .from('profiles').select('*').not('seat_no', 'is', null)
+        .order('name', { ascending: true }).limit(500);
+      if (error) fail('loading the member list', error);
+      return (data || []) as Profile[];
+    })().catch((e) => {
+      /* Never cache a failure — a member who was offline for one keystroke
+         should get the list on the next one. */
+      membersCache = null;
+      throw e;
+    });
+  }
+  return membersCache;
 }
 
 /* ---------------- the one invite ---------------- */
