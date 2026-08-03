@@ -80,6 +80,21 @@ export default function MentionMenu({ items, activeIndex, onPick }: {
    the start of the body or after whitespace. A menu that pops open inside
    `foo@bar.com` is worse than a menu that stays shut on `(@ana` — and the
    database, not this function, decides who actually gets notified. */
+/* Which row Enter should land on.
+   @everyone leads the list so it stays discoverable, but it must never be the
+   DEFAULT — otherwise "type @, press Enter" is the cheapest way to wake 500
+   phones. Once the query is a real prefix of "everyone" the member is clearly
+   asking for it and it selects normally.
+
+   This lives here, next to the menu, rather than inside one component, because
+   it is the safety rule for the whole feature: the composer and every comment
+   box have to agree, and a guard that exists in only one of them is a guard
+   that will be missing from the place people actually type mentions. */
+export function safeMentionIndex(items: MentionTarget[], activeIndex: number, query: string): number {
+  const leadingEveryone = items.length > 1 && items[0]?.everyone === true;
+  return activeIndex === 0 && leadingEveryone && query === '' ? 1 : activeIndex;
+}
+
 export function mentionQueryAt(value: string, caret: number): { query: string; start: number } | null {
   if (caret < 0 || caret > value.length) return null;
 

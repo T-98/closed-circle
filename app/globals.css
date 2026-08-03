@@ -2131,13 +2131,17 @@ kbd {
      column and the shell's own gutter (28px, 14px under 700px) is the
      page margin. there is no arithmetic here to get wrong at 320px. */
   margin: 0 0 14px;
-  border: 1px solid var(--border);
+  /* --border-strong, not --border. At 0.08, on a tinted card over pure black,
+     the edge was technically present and practically invisible — the card only
+     looked like a card once you hovered it. The resting state IS the state
+     that was worth having, so it gets the full weight. */
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-xl);        /* 16px — the composer's corner */
   background: linear-gradient(180deg, var(--bg-card), var(--bg-card-end));
   /* on #000 a drop shadow is a no-op — you cannot cast darker than the
      ground. so elevation is a lit top edge, not a shadow. --elev-1
      rides along for the day this page sits on anything but black. */
-  box-shadow: inset 0 1px 0 var(--border-hair), var(--elev-1);
+  box-shadow: inset 0 0 0 1px var(--border-hair), var(--elev-1);
   transition: border-color var(--dur-fast) var(--ease),
               box-shadow   var(--dur-fast) var(--ease);
 }
@@ -2153,8 +2157,10 @@ kbd {
    --------------------------------------------------------------- */
 .post:hover {
   background: linear-gradient(180deg, var(--bg-card), var(--bg-card-end));
-  border-color: var(--border-strong);
-  box-shadow: inset 0 0 0 1px var(--border-hair), var(--elev-1);
+  /* the border no longer moves — it is already at full weight at rest. the
+     tell is the inner ring lifting hair -> border, which still interpolates
+     and does not touch the fill. */
+  box-shadow: inset 0 0 0 1px var(--border), var(--elev-1);
 }
 
 /* ---------------------------------------------------------------
@@ -2262,4 +2268,29 @@ kbd {
 /* the smallest phones buy back 4px of reading width. */
 @media (max-width: 380px) {
   .post { --cc-pad: 12px; }
+}
+
+
+/* ---------- the reply box's mention menu ----------
+   Comments sit at the bottom of a card, so this one opens UPWARD: dropping it
+   downward would push it off the card, and off the page entirely on the last
+   post in the feed. .comment-form is the anchor and .mention-anchor stays
+   static, so the menu resolves against the form and spans from its left edge. */
+.comment-form { position: relative; }
+/* display: contents, NOT static. .comment-form is a flex row with a gap, so a
+   wrapper that generates a box becomes another flex item and its gap shoves
+   the Reply button past the viewport edge — 21px of horizontal overflow at
+   320px, from a div whose only child is absolutely positioned and therefore
+   occupies no width at all. Generating no box at all is the fix; the menu
+   inside is absolute and anchors to .comment-form regardless. */
+.mention-anchor { display: contents; }
+
+/* Pre-existing, fixed while in here: an <input> carries an intrinsic minimum
+   width and `min-width: auto` refuses to shrink past it, so at 320px the Reply
+   button was pushed ~10px off-screen — on main too, with none of this branch's
+   changes. min-width: 0 lets the flex item give. */
+.comment-form input { min-width: 0; }
+.comment-form .mention-menu {
+  top: auto; bottom: calc(100% - 2px); left: 0;
+  max-width: min(340px, calc(100% - 4px));
 }

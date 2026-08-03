@@ -10,7 +10,7 @@ import {
 import { IconComment, IconImage, IconRealness, IconX } from './Icon';
 import { Seal } from './Seal';
 import DeadlinePicker from './DeadlinePicker';
-import MentionMenu, { MentionTarget, mentionQueryAt } from './MentionMenu';
+import MentionMenu, { MentionTarget, mentionQueryAt, safeMentionIndex } from './MentionMenu';
 
 type Mode = 'post' | 'pledge' | 'poll';
 
@@ -109,10 +109,7 @@ export default function Composer({ me, onPosted }: { me: Profile; onPosted: () =
      Once the query is a real prefix of "everyone" the member is clearly asking
      for it, so it becomes selectable normally. In a room of one there is no
      person to fall back to, and @everyone there reaches nobody anyway. */
-  const safeIndex =
-    activeIndex === 0 && targets.length > 1 && targets[0]?.everyone && (mq?.query ?? '') === ''
-      ? 1
-      : activeIndex;
+  const safeIndex = safeMentionIndex(targets, activeIndex, mq?.query ?? '');
 
   const menuOpen = mq !== null && targets.length > 0;
 
